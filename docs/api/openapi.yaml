@@ -12,7 +12,7 @@ openapi: 3.1.0
 
 info:
   title: Gym Management API
-  version: 0.2.2
+  version: 0.2.3
   description: |
     Hợp đồng API giữa backend (NestJS) và frontend (React) của hệ thống quản lý phòng gym.
 
@@ -4255,7 +4255,8 @@ components:
       properties:
         role:
           type: string
-          enum: [ADMIN, STAFF, TRAINER]
+          enum: [ADMIN, STAFF, TRAINER, MEMBER]
+          description: Gửi MEMBER thì BE trả `422 ROLE_CHANGE_NOT_ALLOWED` (không đổi từ hoặc sang hội viên).
         reason: { type: string, minLength: 1, maxLength: 500 }
       additionalProperties: false
 
@@ -4390,8 +4391,11 @@ components:
         type:
           type: string
           description: |
-            Loại thông báo, ví dụ `PAYMENT_SUCCESS`, `PAYMENT_FAILED`, `SUBSCRIPTION_EXPIRING`, `BROADCAST`.
-            Danh sách đủ chốt khi làm module thông báo (Hồng Anh). FE hiển thị `title`, `body`; chỉ dùng `type` để chọn biểu tượng.
+            Loại thông báo: `PAYMENT_SUCCESS`, `PAYMENT_FAILED`, `APPOINTMENT_PROPOSED`, `APPOINTMENT_REJECTED`,
+            `APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`,
+            `APPOINTMENT_REMINDER`, `APPOINTMENT_CONFIRM_REMINDER`, `CLASS_CANCELLED`, `SUBSCRIPTION_FROZEN`,
+            `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_EXPIRING`, `BROADCAST` (Q27i). Có thể thêm loại mới; FE hiển thị
+            `title`, `body`, chỉ dùng `type` để chọn biểu tượng, loại lạ thì dùng biểu tượng mặc định.
         title: { type: string }
         body: { type: string }
         targetType:
