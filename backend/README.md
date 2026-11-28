@@ -48,6 +48,9 @@ $env:DATABASE_URL="postgresql://gym:gym@localhost:5432/gym_test?schema=public"; 
 $env:TEST_DATABASE_URL="postgresql://gym:gym@localhost:5432/gym_test?schema=public"; npm run test:e2e
 ```
 
+Tài liệu API dạng trang web (đọc từ `openapi.yaml`): `npm run docs:api` rồi mở `docs/api/api-docs.html` bằng trình duyệt
+(file sinh ra, không commit).
+
 Request mẫu Postman cho cả 76 API: [`tests/api/gym-be.postman_collection.json`](../tests/api/gym-be.postman_collection.json)
 (điền `seedPassword`, `vnpHashSecret` ở tab Variables; mục 7, 9 cần `npm run seed:demo`).
 
@@ -104,3 +107,13 @@ powershell -File scripts/restore-db.ps1 -File backups/gym_20261128-0900.dump
 ```
 
 Mặc định làm việc với DB `gym` trong container Docker `gym-postgres`; đổi bằng tham số `-Database`. Thư mục `backups/` không commit.
+
+## 8. Đặt lại dữ liệu demo (trước buổi demo, báo cáo)
+
+```powershell
+# XÓA SẠCH DB local trong container rồi tạo lại: migration + seed + seed:demo. Script hỏi xác nhận trước.
+powershell -File scripts/reset-demo-db.ps1
+```
+
+Chỉ chạy với DB trong container Docker trên máy (`localhost:5432`), không chạy với DB Neon hay DB của người khác.
+Nên sao lưu trước (mục 7) nếu DB đang có dữ liệu cần giữ.
