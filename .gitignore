@@ -4,3 +4,6 @@
 
 # Thư viện của công cụ trong tools/
 tools/*/node_modules/
+
+# Bản sao lưu DB (backend/scripts/backup-db.ps1), có dữ liệu thật
+backend/backups/
