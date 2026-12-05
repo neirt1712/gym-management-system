@@ -35,3 +35,41 @@ export const useCancelClassEnrollment = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.classes() }),
   });
 };
+
+export type ClassEnrollment = components['schemas']['ClassEnrollment'];
+export type CreateClassRequest = components['schemas']['CreateClassRequest'];
+export type UpdateClassRequest = components['schemas']['UpdateClassRequest'];
+export type ClassEnrollmentListQuery = NonNullable<
+  paths['/classes/{id}/enrollments']['get']['parameters']['query']
+>;
+
+/** UC36 Admin tạo một buổi lớp. PT trùng lịch: `409 SCHEDULE_CONFLICT`. */
+export const useCreateClass = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateClassRequest) => unwrap(await api.POST('/classes', { body })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.classes() }),
+  });
+};
+
+/** UC36 Admin sửa lớp, đổi PT, sức chứa hoặc hủy lớp (`status: CANCELLED`). Chỉ gửi field muốn đổi. */
+export const useUpdateClass = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: UpdateClassRequest }) =>
+      unwrap(await api.PATCH('/classes/{id}', { params: { path: { id } }, body })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.classes() }),
+  });
+};
+
+/** UC38 Danh sách đăng ký của một lớp (Admin, Staff, PT dạy lớp). Không gửi `status` thì gồm cả đăng ký đã hủy. */
+export const useClassEnrollments = (id: string | undefined, params: ClassEnrollmentListQuery) =>
+  useQuery({
+    queryKey: queryKeys.classEnrollments(id ?? '', params),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/classes/{id}/enrollments', { params: { path: { id: id ?? '' }, query: params } }),
+      ),
+    enabled: !!id,
+    placeholderData: keepPreviousData,
+  });

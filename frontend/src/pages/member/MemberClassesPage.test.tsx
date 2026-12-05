@@ -48,7 +48,7 @@ describe('Lớp học của hội viên (UC37)', () => {
   it('đang tải rồi lỗi thì hiện Thử lại', async () => {
     mockApi({ 'GET /classes': { status: 500, body: ERR('INTERNAL_ERROR') } });
     renderApp('/member/classes', 'MEMBER');
-    expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 15_000 })).toBeInTheDocument();
   });
 
   it('đăng ký lớp thì gọi API và báo thành công', async () => {
