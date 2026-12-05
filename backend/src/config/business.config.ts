@@ -36,6 +36,11 @@ export const BUSINESS = {
     defaultCancelBeforeMinutes: 120,
   },
 
+  security: {
+    /** be-plan tuần 8: giới hạn request chung theo IP. Con số Triển chọn 28/11; đổi bằng biến RATE_LIMIT_PER_MINUTE */
+    rateLimitPerMinute: 300,
+  },
+
   pagination: {
     /** .claude/rules/backend.md */
     defaultPageSize: 20,
