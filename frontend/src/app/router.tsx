@@ -15,7 +15,9 @@ import { OrdersPage } from '../pages/member/OrdersPage';
 import { ProfilePage } from '../pages/member/ProfilePage';
 import { PurchasePage } from '../pages/member/PurchasePage';
 import { SubscriptionDetailPage } from '../pages/member/SubscriptionDetailPage';
+import { ForgotPasswordPage } from '../pages/public/ForgotPasswordPage';
 import { LoginPage } from '../pages/public/LoginPage';
+import { ResetPasswordPage } from '../pages/public/ResetPasswordPage';
 import { PackagesPage } from '../pages/public/PackagesPage';
 import { StaffMemberDetailPage } from '../pages/staff/StaffMemberDetailPage';
 import { StaffMembersPage } from '../pages/staff/StaffMembersPage';
@@ -86,8 +88,8 @@ export const routes: RouteObject[] = [
       { path: '/trainers/:id', element: <TrainerProfilePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
-      placeholder('/forgot-password', 'Quên mật khẩu', 'UC04', 'Sơn'),
-      placeholder('/reset-password', 'Đặt lại mật khẩu', 'UC04', 'Sơn'),
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
       placeholder('/activate', 'Kích hoạt tài khoản', 'UC04', 'Sơn'),
     ],
   },
