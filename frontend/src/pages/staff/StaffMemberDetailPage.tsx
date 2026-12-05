@@ -1,12 +1,22 @@
-import { Button, Card, Col, Descriptions, List, Row, Skeleton, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, Descriptions, List, Row, Skeleton, Space, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusTag } from '../../app/feedback/StatusTag';
 import { EmptyState, ErrorState, PageHeader } from '../../components';
 import { BuyForMemberDrawer } from '../../features/counter/components/BuyForMemberDrawer';
 import { CashConfirmModal, type CashToCollect } from '../../features/counter/components/CashConfirmModal';
+import {
+  DeskResetPasswordModal,
+  type DeskResetTarget,
+} from '../../features/counter/components/DeskResetPasswordModal';
+import {
+  FreezeSubscriptionModal,
+  type FreezeTarget,
+} from '../../features/counter/components/FreezeSubscriptionModal';
 import { useMember } from '../../features/members/api';
 import { useOrders, type Order } from '../../features/purchase/api';
+import { useUnfreezeSubscription } from '../../features/subscriptions/api';
+import { getErrorCode, getErrorMessage } from '../../lib/errors';
 import { formatDate, formatDateTime, formatSessionsLeft, formatVND } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
@@ -19,7 +29,8 @@ const pendingCashOf = (order: Order) =>
 /**
  * UC19 Chi tiết hội viên (`/staff/members/:id`): gói hiện tại, đơn gần đây.
  * UC09 mua gói hộ (chỉ tiền mặt) và UC13 thu tiền ngay tại đây.
- * Chưa có: sửa hồ sơ, bảo lưu, đặt lại mật khẩu tại quầy, lịch sử ra vào.
+ * UC11 bảo lưu, mở lại gói; Q15 đặt lại mật khẩu hoặc kích hoạt tài khoản tại quầy.
+ * Chưa có: sửa hồ sơ, lịch sử ra vào.
  */
 export const StaffMemberDetailPage = () => {
   const { id = '' } = useParams();
@@ -27,6 +38,10 @@ export const StaffMemberDetailPage = () => {
   const orders = useOrders({ memberId: id, pageSize: 10 });
   const [buying, setBuying] = useState(false);
   const [collecting, setCollecting] = useState<CashToCollect | null>(null);
+  const [freezing, setFreezing] = useState<FreezeTarget | null>(null);
+  const [resetting, setResetting] = useState<DeskResetTarget | null>(null);
+  const unfreeze = useUnfreezeSubscription();
+  const { modal, message } = App.useApp();
 
   const collect = (order: Order) => {
     const payment = pendingCashOf(order);
@@ -45,6 +60,22 @@ export const StaffMemberDetailPage = () => {
     const order = data?.data.find((o) => o.id === orderId);
     if (order) collect(order);
   };
+
+  const reopen = (subId: string, packageName: string) =>
+    modal.confirm({
+      title: 'Mở lại gói này?',
+      content: `${packageName}. Ngày kết thúc được cộng thêm số ngày đã bảo lưu thực tế.`,
+      okText: 'Mở lại gói',
+      cancelText: 'Đóng',
+      onOk: () =>
+        unfreeze
+          .mutateAsync(subId)
+          .then(() => void message.success('Đã mở lại gói'))
+          .catch((err: unknown) => {
+            const code = getErrorCode(err);
+            if (code && code !== 'FORBIDDEN') void message.error(getErrorMessage(err));
+          }),
+    });
 
   if (member.isPending) {
     return (
@@ -86,7 +117,30 @@ export const StaffMemberDetailPage = () => {
                 <List
                   dataSource={m.subscriptions}
                   renderItem={(s) => (
-                    <List.Item extra={<StatusTag kind="subscription" value={s.status} />}>
+                    <List.Item
+                      extra={<StatusTag kind="subscription" value={s.status} />}
+                      actions={[
+                        s.status === 'ACTIVE' && (
+                          <Button
+                            key="freeze"
+                            onClick={() =>
+                              setFreezing({ id: s.id, packageName: s.packageName, memberName: m.fullName })
+                            }
+                          >
+                            Bảo lưu
+                          </Button>
+                        ),
+                        s.status === 'FROZEN' && (
+                          <Button
+                            key="unfreeze"
+                            loading={unfreeze.isPending && unfreeze.variables === s.id}
+                            onClick={() => reopen(s.id, s.packageName)}
+                          >
+                            Mở lại gói
+                          </Button>
+                        ),
+                      ].filter(Boolean)}
+                    >
                       <List.Item.Meta
                         title={s.packageName}
                         description={
@@ -155,6 +209,20 @@ export const StaffMemberDetailPage = () => {
                 )}
               </Descriptions.Item>
             </Descriptions>
+            <Button
+              block
+              style={{ marginTop: space.md }}
+              onClick={() =>
+                setResetting({
+                  id: m.id,
+                  fullName: m.fullName,
+                  phone: m.phone,
+                  activated: m.accountActivated,
+                })
+              }
+            >
+              {m.accountActivated ? 'Đặt lại mật khẩu' : 'Kích hoạt tài khoản'}
+            </Button>
           </Card>
         </Col>
       </Row>
@@ -167,6 +235,8 @@ export const StaffMemberDetailPage = () => {
         onOrderReady={(orderId) => void openOrderAfterBuy(orderId)}
       />
       <CashConfirmModal target={collecting} onClose={() => setCollecting(null)} />
+      <FreezeSubscriptionModal target={freezing} onClose={() => setFreezing(null)} />
+      <DeskResetPasswordModal target={resetting} onClose={() => setResetting(null)} />
     </div>
   );
 };
