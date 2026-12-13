@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminPackagesPage } from '../pages/admin/AdminPackagesPage';
 import { AdminTrainersPage } from '../pages/admin/AdminTrainersPage';
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
@@ -44,6 +45,7 @@ const placeholder = (path: string, title: string, uc: string, owner: string): Ro
 const READY: Record<string, RouteObject['element']> = {
   '/member': <MemberHomePage />,
   '/member/orders': <OrdersPage />,
+  '/admin': <AdminDashboardPage />,
   '/admin/packages': <AdminPackagesPage />,
   '/admin/users': <AdminUsersPage />,
   '/admin/trainers': <AdminTrainersPage />,
