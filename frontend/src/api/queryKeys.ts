@@ -26,4 +26,9 @@ export const queryKeys = {
   subscriptions: (params?: object) =>
     params ? (['subscriptions', 'list', params] as const) : (['subscriptions'] as const),
   subscription: (id: string) => ['subscriptions', 'detail', id] as const,
+  trainerMembers: (trainerId: string, params?: object) =>
+    params ? (['trainerMembers', trainerId, params] as const) : (['trainerMembers', trainerId] as const),
+  trainingPlans: (memberId: string) => ['training', memberId, 'plans'] as const,
+  trainingNotes: (memberId: string, params?: object) =>
+    params ? (['training', memberId, 'notes', params] as const) : (['training', memberId, 'notes'] as const),
 };
