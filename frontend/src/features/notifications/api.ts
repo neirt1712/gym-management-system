@@ -27,3 +27,19 @@ export const useMarkNotificationRead = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.notifications() }),
   });
 };
+
+export type BroadcastRequest = components['schemas']['BroadcastRequest'];
+
+/**
+ * UC43 Admin gửi thông báo trong ứng dụng cho mọi tài khoản ACTIVE thuộc các vai trò đã chọn (Q20g).
+ * BE trả 202 kèm `recipientCount`.
+ */
+export const useBroadcastNotification = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: BroadcastRequest) =>
+      unwrap(await api.POST('/notifications/broadcast', { body })),
+    // Admin cũng có thể là người nhận: tải lại chuông.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.notifications() }),
+  });
+};
