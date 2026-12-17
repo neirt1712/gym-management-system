@@ -106,7 +106,7 @@ describe('Quầy: xác nhận tiền mặt (UC13)', () => {
     renderApp('/staff/payments', 'STAFF');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('button', { name: 'Thu tiền' }));
+    await user.click(await screen.findByRole('button', { name: 'Thu tiền' }, { timeout: 30_000 }));
     await user.type(screen.getByLabelText('Số tiền đã nhận'), '500000');
     await user.click(screen.getByRole('button', { name: 'Xác nhận thanh toán' }));
 
@@ -120,7 +120,7 @@ describe('Quầy: xác nhận tiền mặt (UC13)', () => {
     renderApp('/staff/payments', 'STAFF');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('button', { name: 'Thu tiền' }));
+    await user.click(await screen.findByRole('button', { name: 'Thu tiền' }, { timeout: 30_000 }));
     await user.type(screen.getByLabelText('Số tiền đã nhận'), '400000');
     await user.click(screen.getByRole('button', { name: 'Xác nhận thanh toán' }));
 

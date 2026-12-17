@@ -165,7 +165,7 @@ describe('Tài khoản (UC34)', () => {
     renderApp('/admin/users', 'ADMIN');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('button', { name: 'Khóa' }));
+    await user.click(await screen.findByRole('button', { name: 'Khóa' }, { timeout: 30_000 }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Lý do'), 'Nghỉ việc');
     await user.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }));

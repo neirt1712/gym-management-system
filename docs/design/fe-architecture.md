@@ -63,3 +63,56 @@ Dùng chung màn giữa các vai trò (Q14, chốt 07/10):
 Route guard: chưa đăng nhập thì về `/login?next=…`; sai vai trò thì về trang 403. Quyền chi tiết trên từng hành động theo `allowedActions` do BE trả. `next` chỉ nhận đường dẫn nội bộ (bắt đầu bằng `/`, không phải `//`).
 
 Trong code: route khai báo ở `src/app/router.tsx`; menu theo vai trò ở `src/app/navigation.tsx` (mỗi mục ghi UC và người làm). Route chưa có màn dùng `PlaceholderPage`; người làm màn thay bằng màn thật và thêm route chi tiết `:id`. Trang đầu sau đăng nhập theo vai trò: `ROLE_HOME` trong `src/app/roles.ts`.
+
+## Chương cài đặt frontend (cho báo cáo cuối kỳ)
+
+### Môi trường
+
+| Thành phần | Phiên bản | Ghi chú |
+| --- | --- | --- |
+| Node.js | 20 LTS | Giống CI (`.github/workflows/ci.yml`) |
+| React | 18 | Vite làm công cụ chạy và build |
+| TypeScript | strict | Kiểu API sinh từ `docs/api/openapi.yaml` (`npm run gen:api`) |
+| Ant Design | 5 | Giao diện; token màu và trạng thái ở `src/theme/` |
+| TanStack Query | 5 | Gọi API, bộ nhớ đệm, tải lại |
+| Vitest + Testing Library | | Test chạy trong jsdom, giả lập API bằng `src/test/mockApi.ts` |
+
+### Các bước cài đặt
+
+Làm theo `INSTALL.md` ở gốc repo (backend trước, frontend sau). Riêng frontend:
+
+```powershell
+cd frontend
+npm install                      # cài thư viện, bật husky
+Copy-Item .env.example .env.local
+# Trong .env.local: VITE_AUTH_MODE=http để dùng backend thật; fake để làm giao diện không cần backend
+npm run dev                      # http://localhost:5173
+```
+
+Vite chuyển mọi request `/api/v1` sang backend (`VITE_API_URL`, mặc định cổng 3000), nên không cần cấu hình CORS. Muốn làm giao diện khi chưa có backend: `npm run dev:mock` (Prism đọc `openapi.yaml`).
+
+### Kiểm tra trước khi nộp
+
+| Lệnh | Kết quả 17/12 (nhánh `tsonw10-tich-hop`) |
+| --- | --- |
+| `npm run lint` | Đạt, 0 cảnh báo |
+| `npm run typecheck` | Đạt |
+| `npm run test -- --maxWorkers=2` | 104/104 test, 26 file. Máy 8 GB chạy mặc định (nhiều luồng) có thể quá thời gian chờ; giảm luồng thì đạt |
+| `npm run build` | Đạt; 67 file JS tách theo màn, file chính 928 KB (trước khi tách 1,58 MB) |
+
+### Kết quả
+
+- 32 màn, 15 nhóm tính năng (`src/features/`), 64 hook gọi API; không còn route trang tạm.
+- Đủ 4 cổng theo vai trò: khách (gói, PT, đăng ký, quên mật khẩu), hội viên, PT, quầy, Admin.
+- Phần đã thu gọn so với kế hoạch: `docs/handoff/fe-ke-hoach-hoan-thanh.md` mục 7.
+
+## Dàn ý slide kiến trúc frontend (8 slide)
+
+1. **Công nghệ:** React 18 + Vite + TypeScript, Ant Design 5, TanStack Query; vì sao TypeScript cả hai đầu (ADR 0001).
+2. **Con số:** 32 màn, 4 vai trò, 64 hook API, 104 test; kiểu API sinh tự động từ openapi (contract-first).
+3. **Tổ chức thư mục theo tính năng:** `app/` (route, guard, layout), `api/` (một client duy nhất), `features/<nghiệp vụ>/`, `pages/<vai trò>/`; mỗi thư mục có một chủ.
+4. **Đăng nhập và phiên:** access token chỉ trong bộ nhớ, refresh cookie HttpOnly; interceptor refresh một lần cho nhiều 401 cùng lúc; guard theo vai trò.
+5. **Xử lý lỗi thống nhất:** mọi lỗi theo `error.code`, bảng thông điệp chung `lib/errors.ts`, hiện `requestId` để báo lỗi; 4 trạng thái mỗi màn (đang tải, rỗng, lỗi, không có quyền).
+6. **Nghiệp vụ khó ở FE:** thanh toán VNPay chỉ đọc kết quả từ `GET /orders/{id}` (polling); lịch PT hiện nút theo `allowedActions`, gửi `expectedVersion`, gặp `STALE_VERSION` thì tải lại; FE không tự tính ngày nghiệp vụ.
+7. **Kiểm thử và chất lượng:** Vitest giả lập API theo openapi, ESLint + Prettier + husky trước khi commit, CI trên mỗi PR; tách code theo màn (lazy route).
+8. **Hạn chế, hướng phát triển:** chưa có lịch theo tuần, Dashboard chưa có biểu đồ, chưa có Playwright, responsive mới tốt ở cổng hội viên.

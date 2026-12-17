@@ -35,6 +35,9 @@ describe('RegisterPage', () => {
     renderApp('/register');
     await fill(DESK_PROFILE_PHONE);
     expect(await screen.findByText(/Số điện thoại này đã có hồ sơ tại quầy/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kích hoạt' })).toHaveAttribute('href', '/activate');
+    expect(screen.getByRole('link', { name: 'Kích hoạt qua email' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    );
   });
 });

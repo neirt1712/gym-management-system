@@ -34,3 +34,22 @@ export const useCreateMember = () => {
     },
   });
 };
+
+/**
+ * Q15, UC04 Đặt lại mật khẩu hoặc kích hoạt tài khoản tại quầy (khách không có email). Khách tự gõ mật khẩu mới
+ * trên máy quầy. BE trả `204`, thu hồi mọi phiên cũ của hội viên.
+ */
+export const useDeskResetPassword = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, newPassword }: { id: string; newPassword: string }) => {
+      const { error } = await api.POST('/members/{id}/reset-password', {
+        params: { path: { id } },
+        body: { newPassword },
+        parseAs: 'text',
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_, { id }) => void qc.invalidateQueries({ queryKey: queryKeys.member(id) }),
+  });
+};
