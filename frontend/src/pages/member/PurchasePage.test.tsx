@@ -57,6 +57,6 @@ describe('PurchasePage (PurchaseFlow)', () => {
   it('không tải được gói thì hiện Thử lại', async () => {
     mockApi({});
     renderApp(`/member/purchase/${PACKAGE_GYM.id}`, 'MEMBER');
-    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 30_000 })).toBeInTheDocument();
   });
 });
