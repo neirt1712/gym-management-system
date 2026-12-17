@@ -122,3 +122,20 @@ Mỗi màn một nhánh `<ten>w9-<mo-ta>` (tuần 10 dùng `w10`), một PR vào
 - Chỉ Triển chạy được backend thật lúc này: bug của màn mới phát hiện muộn. Sơn nên cài Docker Desktop theo `INSTALL.md` khi có thể.
 - Máy 8 GB RAM chạy chậm (test quá thời gian chờ): khi chạy backend + frontend thì tắt máy ảo và ứng dụng nặng.
 - Bằng chưa có commit FE: nếu không review kịp thì Triển review thay, không để PR chờ quá nửa ngày.
+
+## 7. Kết quả và thứ tự merge (cập nhật 17/12)
+
+Tất cả màn của phương án A đã xong, không còn route trang tạm. Mỗi màn một nhánh, đều đạt lint, typecheck, test của màn và build.
+
+| Thứ tự | Nhánh | Nội dung | Review |
+| --- | --- | --- | --- |
+| 1 | `trienw8-be-tai-lieu` → `trienw9-be-cai-dat` | Backend: openapi 0.2.3, seed demo, `INSTALL.md` | Sơn |
+| 2 | `tsonw9-ke-hoach-hoan-thanh` | Tài liệu này, Q28, STATUS | |
+| 3 | `tsonw9-member-classes` → `tsonw9-admin-classes` | UC37; UC36, UC38 | Triển approve 13/12 |
+| 4 | `tsonw9-quen-mat-khau`, `tsonw9-quay-bao-luu` | UC04; UC11, Q15 | Triển approve 13/12 |
+| 5 | `tsonw10-admin-dashboard`, `tsonw10-admin-payments`, `tsonw10-admin-notifications`, `tsonw10-theo-doi-tap` | UC39–UC41; UC13, UC14; UC43; UC28–UC30 | Chờ |
+| 6 | `tsonw10-tich-hop` | Gộp tất cả, gỡ xung đột `router.tsx`, `queryKeys.ts`; lazy route; `/` → `/packages`; `/activate` → `/forgot-password`; biểu tượng thông báo | Chờ |
+
+Nhánh 2–5 cùng sửa `router.tsx` và `queryKeys.ts` (chỉ thêm dòng), nên merge lần lượt sẽ xung đột nhẹ: giữ cả hai phía. Muốn tránh thì merge thẳng `tsonw10-tich-hop` (đã chứa nhánh 2–5) sau nhánh 1. Sau nhánh 1: chạy `npm run gen:api`.
+
+Đã thu gọn so với `fe-plan.md` (ghi vào báo cáo): Dashboard không biểu đồ, dùng thẻ số và bảng có thanh so sánh; lịch PT dạng danh sách, chưa có lịch theo tuần; lớp học hội viên lấy tối đa 50 lớp, không chuyển trang; hội viên chỉ xem kế hoạch tập; không có Playwright; nút "Bảo lưu" vẫn hiện với gói đã bảo lưu một lần (BE trả `FREEZE_LIMIT_REACHED`, FE báo lỗi).
