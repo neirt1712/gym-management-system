@@ -1,7 +1,6 @@
 import { App, Button, Card, Col, List, Row, Skeleton, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { StatusTag } from '../../app/feedback/StatusTag';
 import { EmptyState, ErrorState, PageHeader } from '../../components';
 import { BuyForMemberDrawer } from '../../features/counter/components/BuyForMemberDrawer';
 import { CashConfirmModal, type CashToCollect } from '../../features/counter/components/CashConfirmModal';
@@ -22,6 +21,8 @@ import { pendingCashOf } from '../../features/counter/cash';
 import { useMember, type MemberDetail } from '../../features/members/api';
 import { useOrders, type Order } from '../../features/purchase/api';
 import { useUnfreezeSubscription } from '../../features/subscriptions/api';
+import { SubscriptionStatusTag } from '../../features/subscriptions/components/SubscriptionStatusTag';
+import { notStartedYet } from '../../features/subscriptions/period';
 import { getErrorCode, getErrorMessage } from '../../lib/errors';
 import { formatDate, formatSessionsLeft } from '../../lib/format';
 import { space } from '../../theme/tokens';
@@ -119,9 +120,9 @@ export const StaffMemberDetailPage = () => {
                   dataSource={m.subscriptions}
                   renderItem={(s) => (
                     <List.Item
-                      extra={<StatusTag kind="subscription" value={s.status} />}
+                      extra={<SubscriptionStatusTag sub={s} />}
                       actions={[
-                        s.status === 'ACTIVE' && (
+                        s.status === 'ACTIVE' && !notStartedYet(s) && (
                           <Button
                             key="freeze"
                             onClick={() =>

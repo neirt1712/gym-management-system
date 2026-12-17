@@ -1,7 +1,7 @@
 import { Card, Col, Descriptions, Row, Skeleton, Space, Table, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { PageError } from '../../app/feedback/PageError';
-import { StatusTag } from '../../app/feedback/StatusTag';
+import { SubscriptionStatusTag } from '../../features/subscriptions/components/SubscriptionStatusTag';
 import { useSubscription } from '../../features/subscriptions/api';
 import { formatDate, formatSessionsLeft } from '../../lib/format';
 import { space } from '../../theme/tokens';
@@ -25,7 +25,7 @@ export const SubscriptionDetailPage = () => {
         <Typography.Title level={2} style={{ margin: 0 }}>
           {sub.packageName}
         </Typography.Title>
-        <StatusTag kind="subscription" value={sub.status} />
+        <SubscriptionStatusTag sub={sub} />
       </Space>
       <Row gutter={[space.lg, space.lg]}>
         <Col xs={24} lg={16}>

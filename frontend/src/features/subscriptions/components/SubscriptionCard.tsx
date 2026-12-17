@@ -1,15 +1,16 @@
 import { Card, Progress, Space, Typography } from 'antd';
 import { Link } from 'react-router-dom';
-import { StatusTag } from '../../../app/feedback/StatusTag';
 import { formatDate, formatSessionsLeft } from '../../../lib/format';
 import { space } from '../../../theme/tokens';
 import type { Subscription } from '../api';
+import { notStartedYet } from '../period';
+import { SubscriptionStatusTag } from './SubscriptionStatusTag';
 
 /** UC10 Một gói của tôi: thời hạn, số ngày còn lại (BE tính), số buổi PT (BE tính, không lưu cột). */
 export const SubscriptionCard = ({ sub }: { sub: Subscription }) => (
   <Card
     title={sub.packageName}
-    extra={<StatusTag kind="subscription" value={sub.status} />}
+    extra={<SubscriptionStatusTag sub={sub} />}
     actions={[
       <Link key="detail" to={`/member/subscriptions/${sub.id}`}>
         Xem chi tiết
@@ -19,7 +20,7 @@ export const SubscriptionCard = ({ sub }: { sub: Subscription }) => (
     <Space direction="vertical" size={space.sm} style={{ width: '100%' }}>
       <Typography.Text>
         {formatDate(sub.startsOn)} – {formatDate(sub.endsOn)}
-        {sub.status === 'ACTIVE' && (
+        {sub.status === 'ACTIVE' && !notStartedYet(sub) && (
           <Typography.Text type="secondary"> · còn {sub.daysLeft} ngày</Typography.Text>
         )}
       </Typography.Text>
