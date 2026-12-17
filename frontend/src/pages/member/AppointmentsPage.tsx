@@ -5,19 +5,20 @@ import { EmptyState, ErrorState, PageHeader } from '../../components';
 import { useAppointments, type AppointmentListQuery } from '../../features/appointments/api';
 import { AppointmentCard } from '../../features/appointments/components/AppointmentCard';
 import { BookAppointmentDrawer } from '../../features/appointments/components/BookAppointmentDrawer';
+import { WeekView } from '../../features/appointments/components/WeekView';
 import { useAuth } from '../../features/auth';
 import { space } from '../../theme/tokens';
 
-type Tab = 'UPCOMING' | 'HISTORY';
+type Tab = 'UPCOMING' | 'HISTORY' | 'WEEK';
 
-const STATUS_BY_TAB: Record<Tab, NonNullable<AppointmentListQuery['status']>> = {
+const STATUS_BY_TAB: Record<Exclude<Tab, 'WEEK'>, NonNullable<AppointmentListQuery['status']>> = {
   UPCOMING: ['PENDING', 'CONFIRMED'],
   HISTORY: ['COMPLETED', 'NO_SHOW', 'CANCELLED', 'REJECTED'],
 };
 
 /**
  * Lịch tập dùng chung: hội viên (`/member/appointments`, có nút đặt lịch UC23) và PT (`/trainer/schedule`, UC24).
- * Lịch đang chờ mình trả lời hiện kèm nhãn "Chờ bạn trả lời".
+ * Lịch đang chờ mình trả lời hiện kèm nhãn "Chờ bạn trả lời". Tab "Theo tuần" xem lịch dạng 7 cột.
  */
 export const AppointmentsPage = () => {
   const { user } = useAuth();
@@ -27,7 +28,7 @@ export const AppointmentsPage = () => {
   const isTrainer = user?.role === 'TRAINER';
   const base = isTrainer ? '/trainer/appointments' : '/member/appointments';
   const { data, isPending, isError, error, refetch } = useAppointments({
-    status: STATUS_BY_TAB[tab],
+    status: STATUS_BY_TAB[tab === 'WEEK' ? 'UPCOMING' : tab],
     pageSize: 50,
   });
 
@@ -53,10 +54,13 @@ export const AppointmentsPage = () => {
         options={[
           { label: 'Sắp tới', value: 'UPCOMING' },
           { label: 'Đã qua', value: 'HISTORY' },
+          { label: 'Theo tuần', value: 'WEEK' },
         ]}
         style={{ marginBottom: space.md }}
       />
-      {isPending ? (
+      {tab === 'WEEK' ? (
+        <WeekView viewer={isTrainer ? 'TRAINER' : 'MEMBER'} onOpen={(a) => navigate(`${base}/${a.id}`)} />
+      ) : isPending ? (
         <Skeleton active paragraph={{ rows: 6 }} />
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
