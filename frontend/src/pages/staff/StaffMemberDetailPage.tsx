@@ -1,4 +1,4 @@
-import { App, Button, Card, Col, Descriptions, List, Row, Skeleton, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, List, Row, Skeleton, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusTag } from '../../app/feedback/StatusTag';
@@ -16,18 +16,15 @@ import {
 } from '../../features/counter/components/FreezeSubscriptionModal';
 import { MemberAppointmentsCard } from '../../features/counter/components/MemberAppointmentsCard';
 import { MemberCheckInsCard } from '../../features/counter/components/MemberCheckInsCard';
+import { MemberOrdersCard } from '../../features/counter/components/MemberOrdersCard';
+import { MemberProfileCard } from '../../features/counter/components/MemberProfileCard';
+import { pendingCashOf } from '../../features/counter/cash';
 import { useMember, type MemberDetail } from '../../features/members/api';
 import { useOrders, type Order } from '../../features/purchase/api';
 import { useUnfreezeSubscription } from '../../features/subscriptions/api';
 import { getErrorCode, getErrorMessage } from '../../lib/errors';
-import { formatDate, formatDateTime, formatSessionsLeft, formatVND } from '../../lib/format';
+import { formatDate, formatSessionsLeft } from '../../lib/format';
 import { space } from '../../theme/tokens';
-
-/** Thanh toán tiền mặt đang chờ thu của một đơn, nếu có. */
-const pendingCashOf = (order: Order) =>
-  order.status === 'PENDING'
-    ? order.payments.find((p) => p.method === 'CASH' && p.status === 'PENDING')
-    : undefined;
 
 /**
  * UC19 Chi tiết hội viên (`/staff/members/:id`): gói hiện tại, đơn gần đây.
@@ -160,74 +157,24 @@ export const StaffMemberDetailPage = () => {
               )}
             </Card>
 
-            <Card title="Đơn gần đây">
-              {orders.isError ? (
-                <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />
-              ) : (
-                <List
-                  loading={orders.isPending}
-                  dataSource={orders.data?.data}
-                  locale={{ emptyText: <EmptyState description="Hội viên chưa có đơn nào" /> }}
-                  renderItem={(o) => (
-                    <List.Item
-                      actions={[
-                        pendingCashOf(o) && (
-                          <Button key="collect" onClick={() => collect(o)}>
-                            Thu tiền
-                          </Button>
-                        ),
-                      ].filter(Boolean)}
-                    >
-                      <List.Item.Meta
-                        title={
-                          <Space wrap>
-                            {o.package.name}
-                            <StatusTag kind="order" value={o.status} />
-                          </Space>
-                        }
-                        description={`${formatVND(o.total)} · tạo ${formatDateTime(o.createdAt)}${
-                          o.receiptNo ? ` · biên lai ${o.receiptNo}` : ''
-                        }`}
-                      />
-                    </List.Item>
-                  )}
-                />
-              )}
-            </Card>
+            <MemberOrdersCard
+              orders={orders.data?.data}
+              loading={orders.isPending}
+              error={orders.isError ? orders.error : null}
+              onRetry={() => void orders.refetch()}
+              onCollect={collect}
+            />
           </Space>
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="Hồ sơ" extra={<Button onClick={() => setEditing(m)}>Sửa hồ sơ</Button>}>
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="Họ tên">{m.fullName}</Descriptions.Item>
-              <Descriptions.Item label="Số điện thoại">{m.phone}</Descriptions.Item>
-              <Descriptions.Item label="Email">{m.email ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Ngày sinh">{m.dob ? formatDate(m.dob) : '—'}</Descriptions.Item>
-              <Descriptions.Item label="Tham gia">{formatDate(m.createdAt)}</Descriptions.Item>
-              <Descriptions.Item label="Trong phòng">
-                {m.currentCheckIn ? (
-                  <Tag color="success">Từ {formatDateTime(m.currentCheckIn.checkedInAt)}</Tag>
-                ) : (
-                  'Không'
-                )}
-              </Descriptions.Item>
-            </Descriptions>
-            <Button
-              block
-              style={{ marginTop: space.md }}
-              onClick={() =>
-                setResetting({
-                  id: m.id,
-                  fullName: m.fullName,
-                  phone: m.phone,
-                  activated: m.accountActivated,
-                })
-              }
-            >
-              {m.accountActivated ? 'Đặt lại mật khẩu' : 'Kích hoạt tài khoản'}
-            </Button>
-          </Card>
+          <MemberProfileCard
+            member={m}
+            onEdit={() => setEditing(m)}
+            onReset={() =>
+              setResetting({ id: m.id, fullName: m.fullName, phone: m.phone, activated: m.accountActivated })
+            }
+          />
         </Col>
         <Col xs={24}>
           <MemberAppointmentsCard memberId={m.id} />
