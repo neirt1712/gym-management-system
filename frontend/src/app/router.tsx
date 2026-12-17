@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { AdminClassesPage } from '../pages/admin/AdminClassesPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminPaymentsPage } from '../pages/admin/AdminPaymentsPage';
 import { AdminPackagesPage } from '../pages/admin/AdminPackagesPage';
 import { AdminTrainersPage } from '../pages/admin/AdminTrainersPage';
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
@@ -52,6 +53,7 @@ const READY: Record<string, RouteObject['element']> = {
   '/member/classes': <MemberClassesPage />,
   '/admin': <AdminDashboardPage />,
   '/admin/packages': <AdminPackagesPage />,
+  '/admin/payments': <AdminPaymentsPage />,
   '/admin/users': <AdminUsersPage />,
   '/admin/trainers': <AdminTrainersPage />,
   '/admin/classes': <AdminClassesPage />,
