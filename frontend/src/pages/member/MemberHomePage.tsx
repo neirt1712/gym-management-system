@@ -2,12 +2,13 @@ import { Button, Card, Col, Empty, Row, Skeleton, Space, Typography } from 'antd
 import { useNavigate } from 'react-router-dom';
 import { PageError } from '../../app/feedback/PageError';
 import { useAuth } from '../../features/auth';
+import { MyCheckInsCard } from '../../features/checkins/components/MyCheckInsCard';
 import { QrCard } from '../../features/profile/components/QrCard';
 import { useSubscriptions } from '../../features/subscriptions/api';
 import { SubscriptionCard } from '../../features/subscriptions/components/SubscriptionCard';
 import { space } from '../../theme/tokens';
 
-/** UC10, UC15 Tổng quan hội viên (`/member`): gói đang có, mã QR check-in. */
+/** UC10, UC15, UC17, UC18 Tổng quan hội viên (`/member`): gói đang có, ra vào phòng tập, mã QR check-in. */
 export const MemberHomePage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -44,6 +45,9 @@ export const MemberHomePage = () => {
               ))}
             </Space>
           )}
+          <div style={{ marginTop: space.lg }}>
+            <MyCheckInsCard />
+          </div>
         </Col>
         <Col xs={24} lg={8}>
           <QrCard />
