@@ -1,9 +1,11 @@
+import { CameraOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Col, Form, Input, Row, Segmented } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { ApiErrorAlert } from '../../app/feedback/ApiErrorAlert';
 import { DataTable, EmptyState, ErrorState, PageHeader } from '../../components';
 import { useCheckIns, useCheckOut, useCreateCheckIn, type CheckIn } from '../../features/checkins/api';
+import { CameraScanModal } from '../../features/checkins/components/CameraScanModal';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
@@ -11,13 +13,14 @@ type Mode = 'QR' | 'PHONE';
 
 /**
  * UC16–UC18 Check-in tại quầy (`/staff/check-in`): nhập mã QR (máy quét gõ vào ô) hoặc SĐT; danh sách đang trong phòng, check-out hộ.
- * Mỗi hội viên chỉ 1 lượt chưa check-out (ALREADY_CHECKED_IN); job 23:59 tự đóng. Quét bằng camera chưa làm.
+ * Mỗi hội viên chỉ 1 lượt chưa check-out (ALREADY_CHECKED_IN); job 23:59 tự đóng. Có thể quét QR bằng camera.
  */
 export const CheckInPage = () => {
   const { message } = App.useApp();
   const [mode, setMode] = useState<Mode>('QR');
   const [last, setLast] = useState<CheckIn | null>(null);
   const [form] = Form.useForm<{ value: string }>();
+  const [scanning, setScanning] = useState(false);
   const create = useCreateCheckIn();
   const checkOut = useCheckOut();
   const present = useCheckIns({ present: true, pageSize: 100 });
@@ -92,6 +95,17 @@ export const CheckInPage = () => {
               <Button type="primary" htmlType="submit" loading={create.isPending} block>
                 Check-in
               </Button>
+              {mode === 'QR' && (
+                <Button
+                  icon={<CameraOutlined />}
+                  onClick={() => setScanning(true)}
+                  disabled={create.isPending}
+                  block
+                  style={{ marginTop: space.sm }}
+                >
+                  Quét bằng camera
+                </Button>
+              )}
             </Form>
             {last && (
               <Alert
@@ -124,6 +138,15 @@ export const CheckInPage = () => {
           </Card>
         </Col>
       </Row>
+      <CameraScanModal
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onScan={(text) => {
+          setScanning(false);
+          form.setFieldsValue({ value: text });
+          submit({ value: text });
+        }}
+      />
     </div>
   );
 };
