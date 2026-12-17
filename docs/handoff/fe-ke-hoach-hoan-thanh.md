@@ -138,6 +138,22 @@ Tất cả màn của phương án A đã xong, không còn route trang tạm. M
 
 Nhánh 2–5 cùng sửa `router.tsx` và `queryKeys.ts` (chỉ thêm dòng), nên merge lần lượt sẽ xung đột nhẹ: giữ cả hai phía. Muốn tránh thì merge thẳng `tsonw10-tich-hop` (đã chứa nhánh 2–5) sau nhánh 1. Sau nhánh 1: chạy `npm run gen:api`.
 
-Đã thu gọn so với `fe-plan.md` (ghi vào báo cáo): Dashboard không biểu đồ, dùng thẻ số và bảng có thanh so sánh; lịch PT dạng danh sách, chưa có lịch theo tuần; hội viên chỉ xem kế hoạch tập; không có Playwright; nút "Bảo lưu" vẫn hiện với gói đã bảo lưu một lần (BE trả `FREEZE_LIMIT_REACHED`, FE báo lỗi; `MemberDetail.subscriptions` không có thông tin bảo lưu); trên điện thoại bảng kéo ngang, chưa chuyển thành thẻ.
+Đã thu gọn so với `fe-plan.md` (ghi vào báo cáo): Dashboard không biểu đồ, dùng thẻ số và bảng có thanh so sánh; hội viên chỉ xem kế hoạch tập; không có Playwright; nút "Bảo lưu" vẫn hiện với gói đã bảo lưu một lần (BE trả `FREEZE_LIMIT_REACHED`, FE báo lỗi; `MemberDetail.subscriptions` không có thông tin bảo lưu); không có ảnh gói (openapi không có field ảnh); chưa có trang xem chi tiết một giao dịch, một tài khoản, một lớp riêng (`GET /payments/{id}`, `/users/{id}`, `/classes/{id}` chưa dùng, thông tin đã có trong bảng).
 
 Cập nhật 17/12 (nhánh `tsonw10-fe-hoan-tat`, sau PR #38): chạy `gen:api` theo openapi 0.2.2 trên `develop` (kiểu sinh lại không gây lỗi typecheck); lớp học hội viên có chuyển trang (12 lớp mỗi trang). Khi nhánh của Triển (0.2.3) vào `develop` thì chạy `gen:api` lần nữa.
+
+Cập nhật 18/12 (cùng nhánh `tsonw10-fe-hoan-tat`), làm nốt phần FE còn thiếu so với 44 UC:
+
+| Phần | UC | Ở đâu |
+| --- | --- | --- |
+| Sửa hồ sơ hội viên tại quầy; sửa tài khoản, hồ sơ PT ở Admin | UC20, UC33 | `/staff/members/:id`, `/admin/users`, `/admin/trainers` |
+| Lịch sử ra vào ở quầy | UC18 | `/staff/members/:id` |
+| Hội viên tự check-out, xem lịch sử ra vào | UC17, UC18 | `/member` |
+| Bảng dùng chung thành thẻ trên điện thoại; nút chính dính đáy màn | `frontend-ui.md` | `DataTable`, `PageHeader` |
+| Lịch PT theo tuần (hội viên, PT) | UC26 | tab "Theo tuần" |
+| Quét QR bằng camera tại quầy (`html5-qrcode`, tải khi bấm) | UC16 | `/staff/check-in` |
+| Chi tiết gói, lọc giá và thời hạn, so sánh tối đa 3 gói | UC07 | `/packages`, `/packages/:id` |
+| Quầy và PT xem lớp, danh sách đăng ký | UC38 | `/staff/classes`, `/trainer/classes` |
+| Quầy xem lịch PT của hội viên, đề xuất lịch hộ | UC23, UC26 | `/staff/members/:id` |
+
+Mọi thao tác ghi trong openapi đều đã có màn gọi. Không còn route trang tạm.
