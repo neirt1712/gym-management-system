@@ -19,6 +19,7 @@ import { MemberOrdersCard } from '../../features/counter/components/MemberOrders
 import { MemberProfileCard } from '../../features/counter/components/MemberProfileCard';
 import { pendingCashOf } from '../../features/counter/cash';
 import { useMember, type MemberDetail } from '../../features/members/api';
+import { useMembersBase } from '../../features/members/useMembersBase';
 import { useOrders, type Order } from '../../features/purchase/api';
 import { useUnfreezeSubscription } from '../../features/subscriptions/api';
 import { SubscriptionStatusTag } from '../../features/subscriptions/components/SubscriptionStatusTag';
@@ -35,6 +36,7 @@ import { space } from '../../theme/tokens';
  */
 export const StaffMemberDetailPage = () => {
   const { id = '' } = useParams();
+  const base = useMembersBase();
   const member = useMember(id);
   const orders = useOrders({ memberId: id, pageSize: 10 });
   const [buying, setBuying] = useState(false);
@@ -92,7 +94,7 @@ export const StaffMemberDetailPage = () => {
   return (
     <div>
       <Typography.Text type="secondary">
-        <Link to="/staff/members">Hội viên</Link> / {m.fullName}
+        <Link to={base}>Hội viên</Link> / {m.fullName}
       </Typography.Text>
       <PageHeader
         title={m.fullName}

@@ -97,6 +97,7 @@ const READY: Record<string, RouteObject['element']> = {
   '/member/training': <MemberTrainingPage />,
   '/staff/check-in': <CheckInPage />,
   '/staff/members': <StaffMembersPage />,
+  '/admin/members': <StaffMembersPage />,
   '/staff/payments': <StaffPaymentsPage />,
   '/staff/classes': <StaffClassesPage />,
   '/trainer/classes': <TrainerClassesPage />,
@@ -114,6 +115,7 @@ const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
     { path: '/trainer/members/:id', element: <TrainerMemberDetailPage /> },
   ],
   STAFF: [{ path: '/staff/members/:id', element: <StaffMemberDetailPage /> }],
+  ADMIN: [{ path: '/admin/members/:id', element: <StaffMemberDetailPage /> }],
 };
 
 const roleRoutes = (role: Role): RouteObject => ({

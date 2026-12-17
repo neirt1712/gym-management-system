@@ -66,6 +66,21 @@ describe('Quầy: hội viên (UC19, UC20)', () => {
     expect(await screen.findByText('Chưa có gói đang hiệu lực')).toBeInTheDocument();
   });
 
+  it('Admin dùng chung màn hội viên dưới /admin/members (Q14)', async () => {
+    mockApi({
+      'GET /members': list([MEMBER]),
+      [`GET /members/${MEMBER.id}`]: { status: 200, body: MEMBER_DETAIL },
+      'GET /orders': list([]),
+    });
+    const router = renderApp('/admin/members', 'ADMIN');
+    const user = userEvent.setup({ delay: null });
+
+    const row = (await screen.findByText('HV000123', {}, { timeout: 30_000 })).closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Xem' }));
+    expect(router.state.location.pathname).toBe(`/admin/members/${MEMBER.id}`);
+    expect(await screen.findByRole('link', { name: 'Hội viên' })).toHaveAttribute('href', '/admin/members');
+  });
+
   it('thêm hội viên xong thì mở hồ sơ vừa tạo', async () => {
     const fetchMock = mockApi({
       'GET /members': list([]),

@@ -94,6 +94,13 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ADMIN: [
     { path: '/admin', label: 'Tổng quan', icon: <DashboardOutlined />, uc: 'UC39–UC41', owner: 'Bằng' },
     { path: '/admin/packages', label: 'Gói tập', icon: <AppstoreOutlined />, uc: 'UC08', owner: 'Bằng' },
+    {
+      path: '/admin/members',
+      label: 'Hội viên',
+      icon: <TeamOutlined />,
+      uc: 'UC11, UC19 (Q14)',
+      owner: 'Bằng',
+    },
     { path: '/admin/users', label: 'Tài khoản', icon: <UserOutlined />, uc: 'UC31–UC35', owner: 'Bằng' },
     {
       path: '/admin/trainers',
