@@ -123,4 +123,15 @@ describe('PackagesPage (UC07)', () => {
     expect(await screen.findByText(/Gói này đã ngừng bán/, {}, { timeout: 30_000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mua gói' })).toBeNull();
   });
+
+  it('chi tiết gói lỗi tải thì hiện Thử lại', async () => {
+    mockApi({
+      [`GET /packages/${PACKAGE_GYM.id}`]: {
+        status: 500,
+        body: { error: { code: 'INTERNAL_ERROR', message: 'x', details: null, requestId: 'r1' } },
+      },
+    });
+    renderApp(`/packages/${PACKAGE_GYM.id}`);
+    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 30_000 })).toBeInTheDocument();
+  });
 });

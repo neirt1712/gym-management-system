@@ -85,4 +85,15 @@ describe('Xem lớp và danh sách đăng ký (UC38)', () => {
       urls.some((u) => u.pathname.endsWith('/classes') && u.searchParams.get('trainerId') === TRAINER_ID),
     ).toBe(true);
   });
+
+  it('lỗi tải lớp thì hiện Thử lại', async () => {
+    mockApi({
+      'GET /classes': {
+        status: 500,
+        body: { error: { code: 'INTERNAL_ERROR', message: 'x', details: null, requestId: 'r1' } },
+      },
+    });
+    renderApp('/staff/classes', 'STAFF');
+    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 30_000 })).toBeInTheDocument();
+  });
 });
