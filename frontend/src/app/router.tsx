@@ -50,11 +50,13 @@ const StaffMemberDetailPage = page(
   'StaffMemberDetailPage',
 );
 const StaffMembersPage = page(() => import('../pages/staff/StaffMembersPage'), 'StaffMembersPage');
+const StaffClassesPage = page(() => import('../pages/staff/StaffClassesPage'), 'StaffClassesPage');
 const StaffPaymentsPage = page(() => import('../pages/staff/StaffPaymentsPage'), 'StaffPaymentsPage');
 const SubscriptionDetailPage = page(
   () => import('../pages/member/SubscriptionDetailPage'),
   'SubscriptionDetailPage',
 );
+const TrainerClassesPage = page(() => import('../pages/trainer/TrainerClassesPage'), 'TrainerClassesPage');
 const TrainerAvailabilityPage = page(
   () => import('../pages/trainer/TrainerAvailabilityPage'),
   'TrainerAvailabilityPage',
@@ -96,6 +98,8 @@ const READY: Record<string, RouteObject['element']> = {
   '/staff/check-in': <CheckInPage />,
   '/staff/members': <StaffMembersPage />,
   '/staff/payments': <StaffPaymentsPage />,
+  '/staff/classes': <StaffClassesPage />,
+  '/trainer/classes': <TrainerClassesPage />,
 };
 
 const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
