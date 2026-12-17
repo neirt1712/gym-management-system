@@ -31,4 +31,9 @@ export const queryKeys = {
   reportOverview: (params: object) => ['reports', 'overview', params] as const,
   reportRevenue: (params: object) => ['reports', 'revenue', params] as const,
   reportExpiring: (params: object) => ['reports', 'expiring', params] as const,
+  trainerMembers: (trainerId: string, params?: object) =>
+    params ? (['trainerMembers', trainerId, params] as const) : (['trainerMembers', trainerId] as const),
+  trainingPlans: (memberId: string) => ['training', memberId, 'plans'] as const,
+  trainingNotes: (memberId: string, params?: object) =>
+    params ? (['training', memberId, 'notes', params] as const) : (['training', memberId, 'notes'] as const),
 };

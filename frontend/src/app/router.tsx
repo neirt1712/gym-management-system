@@ -14,6 +14,9 @@ import { TrainerProfilePage } from '../pages/public/TrainerProfilePage';
 import { TrainersPage } from '../pages/public/TrainersPage';
 import { AppointmentDetailPage } from '../pages/shared/AppointmentDetailPage';
 import { CheckInPage } from '../pages/staff/CheckInPage';
+import { MemberTrainingPage } from '../pages/member/MemberTrainingPage';
+import { TrainerMemberDetailPage } from '../pages/trainer/TrainerMemberDetailPage';
+import { TrainerMembersPage } from '../pages/trainer/TrainerMembersPage';
 import { TrainerAvailabilityPage } from '../pages/trainer/TrainerAvailabilityPage';
 import { OrderDetailPage } from '../pages/member/OrderDetailPage';
 import { OrdersPage } from '../pages/member/OrdersPage';
@@ -62,6 +65,8 @@ const READY: Record<string, RouteObject['element']> = {
   '/member/appointments': <AppointmentsPage />,
   '/trainer/schedule': <AppointmentsPage />,
   '/trainer/availability': <TrainerAvailabilityPage />,
+  '/trainer/members': <TrainerMembersPage />,
+  '/member/training': <MemberTrainingPage />,
   '/staff/check-in': <CheckInPage />,
   '/staff/members': <StaffMembersPage />,
   '/staff/payments': <StaffPaymentsPage />,
@@ -74,7 +79,10 @@ const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
     { path: '/member/subscriptions/:id', element: <SubscriptionDetailPage /> },
     { path: '/member/appointments/:id', element: <AppointmentDetailPage /> },
   ],
-  TRAINER: [{ path: '/trainer/appointments/:id', element: <AppointmentDetailPage /> }],
+  TRAINER: [
+    { path: '/trainer/appointments/:id', element: <AppointmentDetailPage /> },
+    { path: '/trainer/members/:id', element: <TrainerMemberDetailPage /> },
+  ],
   STAFF: [{ path: '/staff/members/:id', element: <StaffMemberDetailPage /> }],
 };
 
