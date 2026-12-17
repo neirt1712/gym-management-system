@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../components';
 import { useAuth } from '../features/auth';
+import { NotificationIcon } from '../features/notifications/NotificationIcon';
 import { useMarkNotificationRead, useNotifications, type Notification } from '../features/notifications/api';
 import { formatDateTime } from '../lib/format';
 import { space } from '../theme/tokens';
@@ -16,6 +17,7 @@ const targetPath = (n: Notification, role: string | undefined): string | null =>
   if (n.targetType === 'SUBSCRIPTION' && role === 'MEMBER') return `/member/subscriptions/${n.targetId}`;
   if (n.targetType === 'APPOINTMENT' && role === 'MEMBER') return `/member/appointments/${n.targetId}`;
   if (n.targetType === 'APPOINTMENT' && role === 'TRAINER') return `/trainer/appointments/${n.targetId}`;
+  if (n.targetType === 'CLASS' && role === 'MEMBER') return '/member/classes';
   return null;
 };
 
@@ -81,6 +83,7 @@ export const NotificationsPage = () => {
                 ].filter(Boolean)}
               >
                 <List.Item.Meta
+                  avatar={<NotificationIcon type={n.type} />}
                   title={
                     <Space>
                       {!n.isRead && <Badge status="processing" aria-label="Chưa đọc" />}

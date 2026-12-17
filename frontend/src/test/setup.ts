@@ -5,6 +5,10 @@ import { afterEach, vi } from 'vitest';
 // Màn đầu tiên của mỗi file test render chậm (Ant Design nạp lần đầu); 1 giây mặc định không đủ trên máy yếu.
 configure({ asyncUtilTimeout: 5000 });
 
+// Router tách code theo màn (lazy route). Nạp sẵn mọi màn để lazy() lấy module từ bộ nhớ đệm ngay,
+// test không phải chờ thêm lượt tải module trên máy yếu. Chỉ ảnh hưởng test, bản build vẫn tách file.
+import.meta.glob('../pages/**/*Page.tsx', { eager: true });
+
 // jsdom chưa có matchMedia; Ant Design (Grid, Sider breakpoint) cần hàm này.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

@@ -66,8 +66,8 @@ export const RegisterPage = () => {
               showIcon
               style={{ marginBottom: space.md }}
               message={getErrorMessage(error)}
-              description="Có email thì dùng liên kết kích hoạt; không có email thì nhờ quầy đặt mật khẩu."
-              action={<Link to="/activate">Kích hoạt</Link>}
+              description="Có email thì nhận link kích hoạt qua email; không có email thì nhờ quầy đặt mật khẩu."
+              action={<Link to="/forgot-password">Kích hoạt qua email</Link>}
             />
           ) : (
             <ApiErrorAlert error={error} />
