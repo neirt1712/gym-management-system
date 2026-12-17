@@ -14,6 +14,7 @@ import {
   FreezeSubscriptionModal,
   type FreezeTarget,
 } from '../../features/counter/components/FreezeSubscriptionModal';
+import { MemberAppointmentsCard } from '../../features/counter/components/MemberAppointmentsCard';
 import { MemberCheckInsCard } from '../../features/counter/components/MemberCheckInsCard';
 import { useMember, type MemberDetail } from '../../features/members/api';
 import { useOrders, type Order } from '../../features/purchase/api';
@@ -227,6 +228,9 @@ export const StaffMemberDetailPage = () => {
               {m.accountActivated ? 'Đặt lại mật khẩu' : 'Kích hoạt tài khoản'}
             </Button>
           </Card>
+        </Col>
+        <Col xs={24}>
+          <MemberAppointmentsCard memberId={m.id} />
         </Col>
         <Col xs={24}>
           <MemberCheckInsCard memberId={m.id} />
