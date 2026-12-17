@@ -9,11 +9,13 @@ import {
   DeskResetPasswordModal,
   type DeskResetTarget,
 } from '../../features/counter/components/DeskResetPasswordModal';
+import { EditMemberModal } from '../../features/counter/components/EditMemberModal';
 import {
   FreezeSubscriptionModal,
   type FreezeTarget,
 } from '../../features/counter/components/FreezeSubscriptionModal';
-import { useMember } from '../../features/members/api';
+import { MemberCheckInsCard } from '../../features/counter/components/MemberCheckInsCard';
+import { useMember, type MemberDetail } from '../../features/members/api';
 import { useOrders, type Order } from '../../features/purchase/api';
 import { useUnfreezeSubscription } from '../../features/subscriptions/api';
 import { getErrorCode, getErrorMessage } from '../../lib/errors';
@@ -30,7 +32,7 @@ const pendingCashOf = (order: Order) =>
  * UC19 Chi tiết hội viên (`/staff/members/:id`): gói hiện tại, đơn gần đây.
  * UC09 mua gói hộ (chỉ tiền mặt) và UC13 thu tiền ngay tại đây.
  * UC11 bảo lưu, mở lại gói; Q15 đặt lại mật khẩu hoặc kích hoạt tài khoản tại quầy.
- * Chưa có: sửa hồ sơ, lịch sử ra vào.
+ * UC20 sửa hồ sơ; UC18 lịch sử ra vào của hội viên.
  */
 export const StaffMemberDetailPage = () => {
   const { id = '' } = useParams();
@@ -40,6 +42,7 @@ export const StaffMemberDetailPage = () => {
   const [collecting, setCollecting] = useState<CashToCollect | null>(null);
   const [freezing, setFreezing] = useState<FreezeTarget | null>(null);
   const [resetting, setResetting] = useState<DeskResetTarget | null>(null);
+  const [editing, setEditing] = useState<MemberDetail | null>(null);
   const unfreeze = useUnfreezeSubscription();
   const { modal, message } = App.useApp();
 
@@ -194,7 +197,7 @@ export const StaffMemberDetailPage = () => {
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="Hồ sơ">
+          <Card title="Hồ sơ" extra={<Button onClick={() => setEditing(m)}>Sửa hồ sơ</Button>}>
             <Descriptions column={1} size="small">
               <Descriptions.Item label="Họ tên">{m.fullName}</Descriptions.Item>
               <Descriptions.Item label="Số điện thoại">{m.phone}</Descriptions.Item>
@@ -225,6 +228,9 @@ export const StaffMemberDetailPage = () => {
             </Button>
           </Card>
         </Col>
+        <Col xs={24}>
+          <MemberCheckInsCard memberId={m.id} />
+        </Col>
       </Row>
 
       <BuyForMemberDrawer
@@ -237,6 +243,7 @@ export const StaffMemberDetailPage = () => {
       <CashConfirmModal target={collecting} onClose={() => setCollecting(null)} />
       <FreezeSubscriptionModal target={freezing} onClose={() => setFreezing(null)} />
       <DeskResetPasswordModal target={resetting} onClose={() => setResetting(null)} />
+      <EditMemberModal member={editing} onClose={() => setEditing(null)} />
     </div>
   );
 };

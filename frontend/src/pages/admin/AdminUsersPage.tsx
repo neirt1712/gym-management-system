@@ -1,6 +1,7 @@
 import { App, Button, Card, Form, Input, Modal, Radio, Select, Space, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
+import { EditUserModal } from '../../features/users/components/EditUserModal';
 import { ApiErrorAlert } from '../../app/feedback/ApiErrorAlert';
 import { StatusTag } from '../../app/feedback/StatusTag';
 import { ROLE_LABEL, type Role } from '../../app/roles';
@@ -228,13 +229,14 @@ const ReasonModal = ({ dialog, onClose }: { dialog: ReasonDialog; onClose: () =>
   );
 };
 
-/** UC31–UC35 Tài khoản (`/admin/users`): tìm, lọc, tạo Staff/PT, khóa/mở, đổi vai trò. */
+/** UC31–UC35 Tài khoản (`/admin/users`): tìm, lọc, tạo Staff/PT, sửa thông tin, khóa/mở, đổi vai trò. */
 export const AdminUsersPage = () => {
   const [q, setQ] = useState('');
   const [role, setRole] = useState<Role | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<ReasonDialog>(null);
+  const [editing, setEditing] = useState<User | null>(null);
   const params: UserListQuery = {
     page,
     pageSize: PAGE_SIZE,
@@ -253,6 +255,7 @@ export const AdminUsersPage = () => {
       title: 'Thao tác',
       render: (_, u) => (
         <Space>
+          <Button onClick={() => setEditing(u)}>Sửa</Button>
           <Button danger={u.status === 'ACTIVE'} onClick={() => setDialog({ user: u, kind: 'STATUS' })}>
             {u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
           </Button>
@@ -335,6 +338,7 @@ export const AdminUsersPage = () => {
       )}
       <CreateUserModal open={creating} onClose={() => setCreating(false)} />
       <ReasonModal dialog={dialog} onClose={() => setDialog(null)} />
+      <EditUserModal user={editing} onClose={() => setEditing(null)} />
     </div>
   );
 };

@@ -56,3 +56,15 @@ export const useUpdateUserRole = () => {
     onSuccess: invalidate,
   });
 };
+
+export type UpdateUserRequest = components['schemas']['UpdateUserRequest'];
+
+/** UC33 Admin sửa thông tin tài khoản (không đổi vai trò, trạng thái ở đây). SĐT, email trùng: 409. */
+export const useUpdateUser = () => {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: UpdateUserRequest }) =>
+      unwrap(await api.PATCH('/users/{id}', { params: { path: { id } }, body })),
+    onSuccess: invalidate,
+  });
+};
