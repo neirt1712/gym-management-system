@@ -155,5 +155,7 @@ Cập nhật 18/12 (cùng nhánh `tsonw10-fe-hoan-tat`), làm nốt phần FE c�
 | Chi tiết gói, lọc giá và thời hạn, so sánh tối đa 3 gói | UC07 | `/packages`, `/packages/:id` |
 | Quầy và PT xem lớp, danh sách đăng ký | UC38 | `/staff/classes`, `/trainer/classes` |
 | Quầy xem lịch PT của hội viên, đề xuất lịch hộ | UC23, UC26 | `/staff/members/:id` |
+| Admin dùng chung màn hội viên của quầy (Q14) | UC11, UC19 | `/admin/members` |
+| Gói gia hạn chưa tới ngày bắt đầu hiện "Chưa bắt đầu", ẩn nút Bảo lưu (Q24i) | UC10, UC11 | `/member`, `/staff/members/:id` |
 
-Mọi thao tác ghi trong openapi đều đã có màn gọi. Không còn route trang tạm.
+Mọi thao tác ghi trong openapi đều đã có màn gọi. Không còn route trang tạm. Đã thử sinh kiểu theo openapi 0.2.3 (nhánh của Triển): không lỗi kiểu, nên sau khi nhánh đó vào `develop` chỉ cần `gen:api` rồi commit.

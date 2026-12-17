@@ -62,8 +62,9 @@
 3. **Giao dịch**: lọc Tiền mặt + Thành công → thấy đơn ở phần 1 và người thu.
 4. **Gửi thông báo** cho Hội viên → xác nhận → "Đã gửi tới N người nhận" → hội viên thấy tin trong chuông.
 5. **Gói tập**: sửa giá một gói → mở lại đơn cũ của hội viên, giá không đổi (đơn chụp điều khoản lúc mua).
-6. **Tài khoản**: khóa một tài khoản (bắt buộc lý do) → tài khoản đó đăng nhập bị chặn. **Sửa** một tài khoản nhân viên; **Huấn luyện viên** → **Sửa hồ sơ** PT.
-7. (Tùy chọn) thu nhỏ trình duyệt dưới 768px: bảng thành thẻ, nút chính dính đáy màn.
+6. **Hội viên** (Admin dùng chung màn của quầy): tìm `0910000001`, mở chi tiết.
+7. **Tài khoản**: khóa một tài khoản (bắt buộc lý do) → tài khoản đó đăng nhập bị chặn. **Sửa** một tài khoản nhân viên; **Huấn luyện viên** → **Sửa hồ sơ** PT.
+8. (Tùy chọn) thu nhỏ trình duyệt dưới 768px: bảng thành thẻ, nút chính dính đáy màn.
 
 ## Nếu có sự cố
 
