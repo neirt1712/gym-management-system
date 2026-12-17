@@ -138,4 +138,6 @@ Tất cả màn của phương án A đã xong, không còn route trang tạm. M
 
 Nhánh 2–5 cùng sửa `router.tsx` và `queryKeys.ts` (chỉ thêm dòng), nên merge lần lượt sẽ xung đột nhẹ: giữ cả hai phía. Muốn tránh thì merge thẳng `tsonw10-tich-hop` (đã chứa nhánh 2–5) sau nhánh 1. Sau nhánh 1: chạy `npm run gen:api`.
 
-Đã thu gọn so với `fe-plan.md` (ghi vào báo cáo): Dashboard không biểu đồ, dùng thẻ số và bảng có thanh so sánh; lịch PT dạng danh sách, chưa có lịch theo tuần; lớp học hội viên lấy tối đa 50 lớp, không chuyển trang; hội viên chỉ xem kế hoạch tập; không có Playwright; nút "Bảo lưu" vẫn hiện với gói đã bảo lưu một lần (BE trả `FREEZE_LIMIT_REACHED`, FE báo lỗi).
+Đã thu gọn so với `fe-plan.md` (ghi vào báo cáo): Dashboard không biểu đồ, dùng thẻ số và bảng có thanh so sánh; lịch PT dạng danh sách, chưa có lịch theo tuần; hội viên chỉ xem kế hoạch tập; không có Playwright; nút "Bảo lưu" vẫn hiện với gói đã bảo lưu một lần (BE trả `FREEZE_LIMIT_REACHED`, FE báo lỗi; `MemberDetail.subscriptions` không có thông tin bảo lưu); trên điện thoại bảng kéo ngang, chưa chuyển thành thẻ.
+
+Cập nhật 17/12 (nhánh `tsonw10-fe-hoan-tat`, sau PR #38): chạy `gen:api` theo openapi 0.2.2 trên `develop` (kiểu sinh lại không gây lỗi typecheck); lớp học hội viên có chuyển trang (12 lớp mỗi trang). Khi nhánh của Triển (0.2.3) vào `develop` thì chạy `gen:api` lần nữa.
