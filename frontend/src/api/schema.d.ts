@@ -128,9 +128,8 @@ export interface paths {
          *     - Để không lộ SĐT nào đã đăng ký, BE luôn trả `202` khi SĐT không tồn tại.
          *     - Giới hạn tần suất: gọi quá nhiều lần trả `429 RATE_LIMITED`.
          *
-         *     **Chưa chốt (Q16, Q17):** tài khoản **không có email** (Q15) cần mã lỗi riêng để FE hiện
-         *     "Liên hệ quầy để đặt lại mật khẩu". Nhưng trả mã riêng sẽ cho người lạ biết SĐT đó đã đăng ký,
-         *     ngược với quy tắc "luôn trả 202" ở trên. Chờ chốt; trong lúc chờ, BE trả `202`.
+         *     - Tài khoản **không có email** (Q15) cũng trả `202`, không có mã lỗi riêng (Q16, Q17a), để người lạ không
+         *       biết SĐT đã đăng ký. FE luôn ghi "Không nhận được email thì liên hệ quầy để đặt lại mật khẩu".
          */
         post: operations["forgotPassword"];
         delete?: never;
@@ -380,7 +379,9 @@ export interface paths {
          *
          *     - MEMBER: luôn chỉ thấy đơn của mình, `memberId` bị bỏ qua.
          *     - Sắp xếp: mới nhất trước.
-         *     - **Chưa chốt (Q17):** STAFF có bị giới hạn đơn trong ngày như `GET /payments` (quyết định 19) không.
+         *     - `from`, `to` lọc theo ngày tạo đơn (giờ Việt Nam).
+         *     - STAFF xem được đơn mọi ngày (Q24a, Triển tạm chốt Q17c 20/10, chờ Huy Trường duyệt: quyết định 19 chỉ giới hạn giao dịch; quầy cần
+         *       tra đơn chờ trả của hội viên). Chờ Huy Trường duyệt.
          */
         get: operations["listOrders"];
         put?: never;
@@ -397,6 +398,9 @@ export interface paths {
          *       FE mở lại đơn đó thay vì tạo mới.
          *     - `expiresAt` là hạn thanh toán, BE tính lúc chọn phương thức (VNPay 30 phút, tiền mặt hết ngày);
          *       trước khi chọn là hết ngày.
+         *     - Gia hạn: `renewalOf` của hội viên khác hoặc không tồn tại là `404`; gói đã `CANCELLED` là `400`
+         *       (`details[0].field = "renewalOf"`). Gói cũ đã hết hạn thì mặc định bắt đầu hôm nay.
+         *     - Đơn `PENDING` cũ đã quá hạn (job chưa kịp chạy) được chuyển `EXPIRED` trước, không chặn đơn mới.
          */
         post: operations["createOrder"];
         delete?: never;
@@ -449,10 +453,9 @@ export interface paths {
          * @description **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC09**
          *
          *     - Chỉ hủy được đơn `PENDING`. Payment `PENDING` của đơn chuyển `FAILED`.
-         *     - Staff/Admin hủy hộ thì ghi `audit_logs` kèm `reason`.
+         *     - Staff/Admin hủy hộ **bắt buộc** `reason` (thiếu thì `400`, `details[0].field = "reason"`) và ghi `audit_logs`.
          *     - Gửi lặp khi đơn đã `CANCELLED`: trả `200` với đơn hiện tại.
-         *
-         *     **Chưa chốt (Q16):** mã lỗi khi đơn đã `PAID` hoặc `EXPIRED`. Hồng Anh bổ sung vào `error-codes.md`.
+         *     - Đơn đã `PAID` hoặc `EXPIRED`: `409 ORDER_NOT_PENDING` kèm `details.status` (Q16).
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -483,8 +486,9 @@ export interface paths {
          *     - Đơn đã có payment `PENDING` (ví dụ bấm thanh toán lại): BE chuyển payment cũ sang `FAILED`
          *       rồi tạo payment mới. Mỗi đơn chỉ có tối đa 1 payment `PENDING`.
          *     - `amount` luôn bằng `total` của đơn; FE không gửi số tiền.
-         *
-         *     **Chưa chốt (Q16):** mã lỗi khi đơn không còn `PENDING` (đã trả, đã hủy, quá hạn).
+         *     - Đơn không còn `PENDING` (đã trả, đã hủy, quá hạn): `409 ORDER_NOT_PENDING` kèm `details.status` (Q16).
+         *     - MEMBER được tự chọn `CASH` để trả tại quầy (Q17e; đơn hết hạn cuối ngày, chờ Staff hoặc Admin xác nhận).
+         *       Mock Prism vẫn trả ví dụ VNPay để FE dựng màn.
          */
         post: operations["createPayment"];
         delete?: never;
@@ -507,6 +511,7 @@ export interface paths {
          *     - MEMBER: chỉ thấy giao dịch của mình.
          *     - STAFF: chỉ xem giao dịch **hôm nay** để đối soát tiền mặt (quyết định 19); `from`, `to` bị
          *       BE đặt về hôm nay.
+         *     - `from`, `to` lọc theo ngày tạo giao dịch (giờ Việt Nam).
          *     - Sắp xếp: mới nhất trước.
          */
         get: operations["listPayments"];
@@ -531,6 +536,8 @@ export interface paths {
         /**
          * Xem chi tiết giao dịch
          * @description **Quyền:** MEMBER (của mình), STAFF (trong ngày), ADMIN · **UC14**
+         *
+         *     - STAFF xem giao dịch tạo ngày khác: `404 NOT_FOUND`.
          */
         get: operations["getPayment"];
         put?: never;
@@ -562,7 +569,10 @@ export interface paths {
          *     - Thành công, trong **một transaction**: payment `SUCCESS` → đơn `PAID` + `receiptNo` → tạo gói hội viên
          *       `ACTIVE` → thông báo cho hội viên → ghi `audit_logs`.
          *     - Gửi lặp khi payment đã `SUCCESS`: trả `200` với kết quả cũ, không tạo gói lần hai.
-         *     - Payment không phải `CASH`: `400 VALIDATION_ERROR`.
+         *     - Payment không phải `CASH`, hoặc đã `FAILED` vì bị thay bằng lần thanh toán khác: `400 VALIDATION_ERROR`
+         *       (`details[0].field = "id"`).
+         *     - Đơn không còn `PENDING` (đã hủy, quá hạn cuối ngày): `409 ORDER_NOT_PENDING` kèm `details.status`.
+         *     - Số biên lai dạng `BL-YYYYMMDD-NNNN`, đánh lại từ `0001` mỗi ngày (giờ Việt Nam).
          */
         post: operations["confirmCashPayment"];
         delete?: never;
@@ -590,8 +600,9 @@ export interface paths {
          *       `PAYMENT_FAILED`, trả `RspCode 00`. Sơ đồ: `docs/design/sequence-diagrams.md`.
          *     - VNPay có thể gọi lặp: lần sau trả `RspCode 02`, không tạo gói lần hai
          *       (chặn bằng unique `gateway_txn_id`).
-         *     - **Chưa chốt (Q17):** IPN báo thành công cho payment đã bị chuyển `FAILED` (người dùng bấm thanh toán
-         *       lại nhưng vẫn trả bằng link cũ).
+         *     - IPN báo thành công cho payment đã bị chuyển `FAILED` (bấm thanh toán lại nhưng trả bằng link cũ) (Q17d):
+         *       đơn còn `PENDING` thì vẫn ghi nhận và kích hoạt gói; đơn không còn `PENDING` thì chỉ lưu `gateway_payload`,
+         *       không kích hoạt, trả `RspCode 02`.
          *     - Response **không** theo dạng lỗi chung mà theo định dạng VNPay yêu cầu: luôn HTTP 200 với
          *       `{ RspCode, Message }`.
          *
@@ -688,9 +699,8 @@ export interface paths {
          *       `details.appointmentIds`; FE hiện các lịch vướng để hủy hoặc hoàn tất trước.
          *     - Thành công: gói `FROZEN`, thông báo cho hội viên, ghi `audit_logs` kèm `reason`.
          *     - Trong lúc bảo lưu, gói không dùng được để check-in (`SUBSCRIPTION_FROZEN`), đặt lịch PT hay đăng ký lớp.
-         *
-         *     **Chưa chốt (Q21):** mã lỗi khi gói đã bảo lưu 1 lần (Hồng Anh bổ sung vào `error-codes.md`).
-         *     **Chưa chốt (Q20):** hết số ngày bảo lưu thì gói tự mở lại (cần thêm job) hay chờ Staff mở.
+         *     - Gói đã bảo lưu 1 lần: `409 FREEZE_LIMIT_REACHED` (Q21).
+         *     - Hết số ngày bảo lưu thì gói **tự mở lại** bằng job nền (Q20b), không chờ Staff.
          */
         post: operations["freezeSubscription"];
         delete?: never;
@@ -718,8 +728,7 @@ export interface paths {
          *     - Chỉ mở gói `FROZEN`: khác thì `409 SUBSCRIPTION_NOT_FROZEN`.
          *     - Gói về `ACTIVE`, `endsOn` được cộng thêm số ngày bảo lưu (BE tính, trả `endsOn` mới).
          *     - Thông báo cho hội viên, ghi `audit_logs`.
-         *
-         *     **Chưa chốt (Q20):** mở lại sớm hơn số ngày đã đăng ký thì cộng số ngày thực tế đã bảo lưu hay số ngày đã đăng ký.
+         *     - Mở lại sớm hơn số ngày đã đăng ký thì cộng **số ngày thực tế** đã bảo lưu (Q20b).
          */
         post: operations["unfreezeSubscription"];
         delete?: never;
@@ -758,7 +767,8 @@ export interface paths {
          *       3. Không có gói nào: `422 NO_ACTIVE_SUBSCRIPTION`. Gói gần nhất đã hết hạn: `422 SUBSCRIPTION_EXPIRED`.
          *          Gói đang bảo lưu: `422 SUBSCRIPTION_FROZEN`.
          *     - Check-in **không trừ** buổi PT.
-         *     - **Chưa chốt (Q17):** gói đã mua nhưng chưa tới `startsOn`; gói PT có được vào phòng tập tự do không.
+         *     - Gói đã mua nhưng chưa tới `startsOn` không tính: không còn gói nào khác thì `422 NO_ACTIVE_SUBSCRIPTION` (Q17b).
+         *     - Gói PT `ACTIVE` cũng được vào phòng tập tự do (Q17b).
          */
         post: operations["createCheckIn"];
         delete?: never;
@@ -1038,15 +1048,15 @@ export interface paths {
          *       Staff đề xuất hộ thì đề xuất ghi là của bên hội viên (`proposedRole = MEMBER`).
          *     - `endsAt` = `startsAt` + số phút mỗi buổi của gói (BE tính).
          *     - Điều kiện, sai thì `400 VALIDATION_ERROR`: gói là gói PT `ACTIVE` của hội viên (`subscriptionId`);
-         *       PT đang `ACTIVE` (`trainerId`); `startsAt` ở tương lai. **Chưa chốt (Q21):** có cần mã lỗi riêng cho hai điều kiện đầu.
+         *       PT đang `ACTIVE` (`trainerId`); `startsAt` ở tương lai. Q21: hai điều kiện đầu giữ `400 VALIDATION_ERROR` kèm field, không có mã riêng.
          *     - Hết buổi có thể đặt: `422 NO_SESSIONS_AVAILABLE`. Giờ nằm ngoài `startsOn`..`endsOn` của gói:
          *       `422 OUTSIDE_SUBSCRIPTION_PERIOD`.
          *     - Trùng lịch CONFIRMED của PT hoặc hội viên, hoặc trùng lớp của PT: `409 SCHEDULE_CONFLICT`.
          *       BE kiểm lại lần quyết định khi đồng ý (`/accept`).
          *     - Gửi thông báo cho PT.
          *
-         *     **Chưa chốt (Q20):** giờ đề xuất có bắt buộc nằm trong khung rảnh của PT không. Trong lúc chờ, BE không chặn;
-         *     FE cho chọn giờ từ `GET /trainers/{id}/availability`.
+         *     - Giờ đề xuất **không bắt buộc** nằm trong khung rảnh của PT, BE không chặn (Q20c). FE chỉ cho chọn giờ từ
+         *       `GET /trainers/{id}/availability`.
          */
         post: operations["createAppointment"];
         delete?: never;
@@ -1075,7 +1085,7 @@ export interface paths {
          *     | Tình huống | Ai | allowedActions |
          *     | --- | --- | --- |
          *     | PENDING | Bên đang được hỏi | `ACCEPT`, `REJECT`, `COUNTER` |
-         *     | CONFIRMED, chưa tới giờ bắt đầu (Chưa chốt Q20e), không có đề xuất OPEN | Hội viên hoặc PT của lịch | `RESCHEDULE`, `CANCEL` |
+         *     | CONFIRMED, chưa tới giờ bắt đầu (Q20e), không có đề xuất OPEN | Hội viên hoặc PT của lịch | `RESCHEDULE`, `CANCEL` |
          *     | CONFIRMED, có đề xuất RESCHEDULE/CANCEL đang OPEN | Bên đang được hỏi | `ACCEPT`, `REJECT` |
          *     | CONFIRMED, đã qua giờ kết thúc | PT của lịch, ADMIN | `COMPLETE` |
          *     | Còn lại (gồm STAFF) | | `[]` |
@@ -1196,7 +1206,7 @@ export interface paths {
          *
          *     - Chỉ lịch `CONFIRMED` và **đã qua `endsAt`**; chưa tới giờ thì `422 SESSION_NOT_ENDED`.
          *     - `COMPLETED` (đã tập) hoặc `NO_SHOW` (vắng): **cả hai đều trừ 1 buổi**.
-         *     - Lưu người xác nhận và thời điểm. Đề xuất RESCHEDULE/CANCEL còn OPEN (nếu có) chuyển `SUPERSEDED` (Chưa chốt Q20i).
+         *     - Lưu người xác nhận và thời điểm. Đề xuất RESCHEDULE/CANCEL còn OPEN (nếu có) chuyển `SUPERSEDED` (Q20i).
          *     - Thứ tự kiểm: `409 STALE_VERSION` → `403 FORBIDDEN` → `422 SESSION_NOT_ENDED`.
          */
         post: operations["completeAppointment"];
@@ -1232,7 +1242,7 @@ export interface paths {
          *     - `planId` (không bắt buộc) phải là kế hoạch của hội viên này.
          *     - Có cả `planId` và `progressPercent` thì BE cập nhật luôn `progressPercent` của kế hoạch đó.
          *
-         *     **Chưa chốt (Q20):** Admin có được ghi chú không (api-v3 ghi "Admin" chung cho nhóm). Trong lúc chờ, chỉ PT ghi.
+         *     Chỉ PT ghi; Admin chỉ xem ghi chú (Q20h).
          */
         post: operations["createTrainingNote"];
         delete?: never;
@@ -1263,7 +1273,7 @@ export interface paths {
          * Lập kế hoạch tập
          * @description **Quyền:** TRAINER (hội viên mình phụ trách) · **UC30**
          *
-         *     Kế hoạch mới có `progressPercent = 0` nếu không gửi. **Chưa chốt (Q20):** Admin có được lập kế hoạch không.
+         *     Kế hoạch mới có `progressPercent = 0` nếu không gửi. Admin chỉ xem, không lập kế hoạch (Q20h).
          */
         post: operations["createTrainingPlan"];
         delete?: never;
@@ -1292,7 +1302,7 @@ export interface paths {
          * Sửa kế hoạch tập, cập nhật tiến độ
          * @description **Quyền:** TRAINER đã lập kế hoạch (và vẫn phụ trách hội viên) · **UC30**
          *
-         *     Chỉ gửi field muốn đổi. Gửi `exercises` là **thay cả danh sách**. **Chưa chốt (Q20h):** Admin có được sửa không.
+         *     Chỉ gửi field muốn đổi. Gửi `exercises` là **thay cả danh sách**. Admin không sửa được (Q20h).
          */
         patch: operations["updateTrainingPlan"];
         trace?: never;
@@ -1480,11 +1490,10 @@ export interface paths {
          * @description **Quyền:** ADMIN · **UC36**
          *
          *     - Chỉ gửi field muốn đổi. Đổi PT hoặc giờ thì kiểm trùng như khi tạo (`409 SCHEDULE_CONFLICT`).
-         *     - `capacity` không nhỏ hơn số người đang đăng ký: `400 VALIDATION_ERROR` (Chưa chốt Q20i).
+         *     - `capacity` không nhỏ hơn số người đang đăng ký: `400 VALIDATION_ERROR` (Q20i).
          *     - Hủy lớp: `status: CANCELLED`, gửi thông báo cho người đã đăng ký (be-plan tuần 7). Không mở lại lớp đã hủy,
-         *       tạo lớp mới (Chưa chốt Q20i).
-         *
-         *     **Chưa chốt (Q20):** khi hủy lớp, các đăng ký `REGISTERED` giữ nguyên hay chuyển `CANCELLED`.
+         *       tạo lớp mới (Q20i).
+         *     - Hủy lớp thì các đăng ký `REGISTERED` chuyển `CANCELLED` và người đăng ký nhận thông báo (Q20a).
          */
         patch: operations["updateClass"];
         trace?: never;
@@ -1517,7 +1526,7 @@ export interface paths {
          *     - Lớp đủ chỗ: `409 CLASS_FULL`.
          *     - Đã đăng ký rồi (gửi lặp): trả `200` với đăng ký hiện tại.
          *
-         *     **Chưa chốt (Q21):** mã lỗi khi lớp đã hủy hoặc đã bắt đầu (Hồng Anh bổ sung vào `error-codes.md`).
+         *     - Lớp đã hủy hoặc đã bắt đầu: `409 CLASS_NOT_OPEN` (Q21).
          */
         post: operations["enrollClass"];
         delete?: never;
@@ -1569,7 +1578,7 @@ export interface paths {
          *     - `expiringSoon`: số gói ACTIVE hết hạn trong 7 ngày tới, tính từ hôm nay.
          *     - `newMembers`, `checkIns`, `popularPackages` tính trong `from`..`to`. `popularPackages`: tối đa 5 gói nhiều đơn PAID nhất.
          *
-         *     **Chưa chốt (Q20):** "hội viên mới" tính theo đơn PAID đầu tiên trong khoảng hay theo ngày tạo tài khoản.
+         *     - "Hội viên mới" = hội viên có đơn `PAID` **đầu tiên** nằm trong `from`..`to` (Q20f).
          */
         get: operations["getReportOverview"];
         put?: never;
@@ -1716,7 +1725,7 @@ export interface paths {
          *     - Gửi cho mọi tài khoản `ACTIVE` thuộc các vai trò trong `roles`.
          *     - Trả số người nhận.
          *
-         *     **Chưa chốt (Q20):** chọn người nhận theo vai trò, hay cần thêm nhóm "hội viên có gói ACTIVE".
+         *     - Chọn người nhận theo vai trò (Q20g), không có nhóm "hội viên có gói ACTIVE".
          */
         post: operations["broadcastNotification"];
         delete?: never;
@@ -1882,7 +1891,7 @@ export interface components {
          * @description Mã lỗi. Danh mục, HTTP status và câu hiển thị ở `docs/api/error-codes.md`.
          * @enum {string}
          */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "INVALID_CREDENTIALS" | "ACCOUNT_LOCKED" | "ACCOUNT_TEMPORARILY_LOCKED" | "ACTIVATION_REQUIRED" | "PHONE_DUPLICATED" | "EMAIL_DUPLICATED" | "TOKEN_EXPIRED" | "INVALID_FILE" | "PENDING_ORDER_EXISTS" | "CASH_AMOUNT_MISMATCH" | "NO_ACTIVE_SUBSCRIPTION" | "SUBSCRIPTION_EXPIRED" | "SUBSCRIPTION_FROZEN" | "SUBSCRIPTION_NOT_ACTIVE" | "SUBSCRIPTION_NOT_FROZEN" | "ALREADY_CHECKED_IN" | "INVALID_QR" | "FREEZE_BLOCKED_BY_APPOINTMENTS" | "SCHEDULE_CONFLICT" | "STALE_VERSION" | "NO_SESSIONS_AVAILABLE" | "OUTSIDE_SUBSCRIPTION_PERIOD" | "SESSION_NOT_ENDED" | "NO_CLASS_BENEFIT" | "CLASS_FULL" | "CANCELLATION_WINDOW_PASSED" | "ROLE_CHANGE_NOT_ALLOWED" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "INVALID_CREDENTIALS" | "ACCOUNT_LOCKED" | "ACCOUNT_TEMPORARILY_LOCKED" | "ACTIVATION_REQUIRED" | "PHONE_DUPLICATED" | "EMAIL_DUPLICATED" | "TOKEN_EXPIRED" | "INVALID_FILE" | "PENDING_ORDER_EXISTS" | "CASH_AMOUNT_MISMATCH" | "NO_ACTIVE_SUBSCRIPTION" | "SUBSCRIPTION_EXPIRED" | "SUBSCRIPTION_FROZEN" | "SUBSCRIPTION_NOT_ACTIVE" | "SUBSCRIPTION_NOT_FROZEN" | "ALREADY_CHECKED_IN" | "INVALID_QR" | "FREEZE_BLOCKED_BY_APPOINTMENTS" | "SCHEDULE_CONFLICT" | "STALE_VERSION" | "NO_SESSIONS_AVAILABLE" | "OUTSIDE_SUBSCRIPTION_PERIOD" | "SESSION_NOT_ENDED" | "NO_CLASS_BENEFIT" | "CLASS_FULL" | "CANCELLATION_WINDOW_PASSED" | "ROLE_CHANGE_NOT_ALLOWED" | "ORDER_NOT_PENDING" | "FREEZE_LIMIT_REACHED" | "CLASS_NOT_OPEN" | "RATE_LIMITED" | "INTERNAL_ERROR";
         ErrorResponse: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -1895,6 +1904,7 @@ export interface components {
                  *     - `ACCOUNT_TEMPORARILY_LOCKED`, `RATE_LIMITED`: `{ retryAfterSeconds }`.
                  *     - `ALREADY_CHECKED_IN`: `{ checkInId }`. `CASH_AMOUNT_MISMATCH`: `{ expectedAmount }`.
                  *     - `FREEZE_BLOCKED_BY_APPOINTMENTS`: `{ appointmentIds }`.
+                 *     - `ORDER_NOT_PENDING`: `{ status }` (trạng thái hiện tại của đơn: `PAID`, `CANCELLED`, `EXPIRED`).
                  *     - Mã khác: `null`.
                  */
                 details: null | components["schemas"]["FieldError"][] | {
@@ -2146,7 +2156,7 @@ export interface components {
             /** @description Hạn thanh toán. Quá hạn thì job chuyển đơn sang EXPIRED. */
             expiresAt: components["schemas"]["DateTime"];
             paidAt: components["schemas"]["DateTime"] | null;
-            /** @description Số biên lai, có khi PAID. */
+            /** @description Số biên lai dạng `BL-YYYYMMDD-NNNN`, có khi PAID. */
             receiptNo: string | null;
             /**
              * Format: uuid
@@ -2154,7 +2164,7 @@ export interface components {
              */
             subscriptionId: string | null;
             createdBy: components["schemas"]["UserRef"];
-            /** @description Cần cột `orders.created_at`, ERD v3 chưa có (Q16). */
+            /** @description Thời điểm tạo đơn (cột `orders.created_at`, thêm theo Q16). */
             createdAt: components["schemas"]["DateTime"];
             /** @description Các lần thanh toán của đơn, mới nhất trước. */
             payments: components["schemas"]["PaymentSummary"][];
@@ -2194,7 +2204,7 @@ export interface components {
             amount: components["schemas"]["Money"];
             status: components["schemas"]["PaymentStatus"];
             paidAt: components["schemas"]["DateTime"] | null;
-            /** @description Cần cột `payments.created_at`, ERD v3 chưa có (Q16). */
+            /** @description Thời điểm tạo giao dịch (cột `payments.created_at`, thêm theo Q16). */
             createdAt: components["schemas"]["DateTime"];
         };
         Payment: {
@@ -2218,7 +2228,7 @@ export interface components {
             /** @description Staff xác nhận tiền mặt. */
             confirmedBy: components["schemas"]["UserRef"] | null;
             paidAt: components["schemas"]["DateTime"] | null;
-            /** @description Cần cột `payments.created_at`, ERD v3 chưa có (Q16). */
+            /** @description Thời điểm tạo giao dịch (cột `payments.created_at`, thêm theo Q16). */
             createdAt: components["schemas"]["DateTime"];
         };
         /** @description Định dạng do VNPay quy định (không theo camelCase của hệ thống). */
@@ -3595,7 +3605,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description Đơn không còn chờ thanh toán. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     createPayment: {
@@ -3625,7 +3645,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description Đơn không còn chờ thanh toán. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listPayments: {
@@ -3725,6 +3755,15 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description Đơn không còn chờ thanh toán. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Số tiền nhận khác số tiền cần thu. */
             422: {
                 headers: {
@@ -5409,7 +5448,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Lớp đã đủ chỗ. */
+            /** @description Lớp đã đủ chỗ, hoặc đã hủy/đã bắt đầu. */
             409: {
                 headers: {
                     [name: string]: unknown;
