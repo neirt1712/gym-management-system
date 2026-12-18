@@ -1,12 +1,12 @@
-import { CheckOutlined } from '@ant-design/icons';
-import { Button, Card, Col, Empty, Input, Row, Segmented, Skeleton, Space, Tag, Typography } from 'antd';
+import { Button, Card, Col, Empty, Input, Row, Segmented, Select, Skeleton, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageError } from '../../app/feedback/PageError';
 import { useAuth } from '../../features/auth';
 import { usePackages, type PackageListQuery } from '../../features/packages/api';
+import { CompareModal } from '../../features/packages/components/CompareModal';
+import { PackageCard } from '../../features/packages/components/PackageCard';
 import type { Package } from '../../features/purchase/api';
-import { formatDuration, formatVND } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
 type TypeFilter = 'ALL' | NonNullable<PackageListQuery['type']>;
@@ -17,58 +17,41 @@ const TYPE_OPTIONS: { label: string; value: TypeFilter }[] = [
   { label: 'PT', value: 'PT' },
 ];
 
+/** Mức giá gửi lên dạng `minPrice`/`maxPrice` (VND). */
+const PRICE_OPTIONS = [
+  { label: 'Dưới 1 triệu', value: 'lt1', range: { maxPrice: 999_999 } },
+  { label: '1–3 triệu', value: '1to3', range: { minPrice: 1_000_000, maxPrice: 3_000_000 } },
+  { label: 'Trên 3 triệu', value: 'gt3', range: { minPrice: 3_000_001 } },
+];
+
+/** Thời hạn gửi lên dạng `durationUnit` + `durationValue`. */
+const DURATION_OPTIONS = [1, 3, 6, 12].map((m) => ({ label: `${m} tháng`, value: m }));
+
 /** Đủ chỗ cho mọi gói đang bán, không cần phân trang. */
 const PAGE_SIZE = 100;
-
-const PackageCard = ({ pkg, canBuy, onBuy }: { pkg: Package; canBuy: boolean; onBuy: () => void }) => (
-  <Card
-    title={pkg.name}
-    extra={<Tag>{pkg.type === 'PT' ? 'PT' : 'Gym'}</Tag>}
-    style={{ height: '100%' }}
-    styles={{ body: { display: 'flex', flexDirection: 'column', gap: space.md, height: '100%' } }}
-  >
-    <div>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        {formatVND(pkg.price)}
-      </Typography.Title>
-      <Typography.Text type="secondary">
-        {formatDuration(pkg.durationValue, pkg.durationUnit)}
-        {pkg.totalSessions !== null && ` · ${pkg.totalSessions} buổi PT, ${pkg.sessionMinutes} phút/buổi`}
-        {pkg.includesClass && ' · Có lớp học'}
-      </Typography.Text>
-    </div>
-    {pkg.description && <Typography.Paragraph style={{ margin: 0 }}>{pkg.description}</Typography.Paragraph>}
-    {pkg.benefits.length > 0 && (
-      <Space direction="vertical" size={space.xs}>
-        {pkg.benefits.map((b) => (
-          <Typography.Text key={b}>
-            <CheckOutlined aria-hidden style={{ marginRight: space.sm }} />
-            {b}
-          </Typography.Text>
-        ))}
-      </Space>
-    )}
-    {canBuy && (
-      <Button block onClick={onBuy} style={{ marginTop: 'auto' }}>
-        Mua gói
-      </Button>
-    )}
-  </Card>
-);
+/** Tối đa số gói đặt cạnh nhau cho dễ đọc. */
+const MAX_COMPARE = 3;
 
 /**
- * UC07 Danh mục gói (`/packages`, công khai). Bản tạm cho demo: tìm theo tên, lọc loại, nút "Mua gói" dẫn sang UC09.
- * Chưa có: chi tiết `/packages/:id`, so sánh gói, lọc giá và thời hạn.
+ * UC07 Danh mục gói (`/packages`, công khai): tìm theo tên, lọc loại, giá, thời hạn; chọn tối đa 3 gói để so sánh;
+ * tên gói dẫn sang chi tiết `/packages/:id`; nút "Mua gói" dẫn sang UC09.
  */
 export const PackagesPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [type, setType] = useState<TypeFilter>('ALL');
+  const [price, setPrice] = useState<string>();
+  const [months, setMonths] = useState<number>();
+  const [compare, setCompare] = useState<Package[]>([]);
+  const [comparing, setComparing] = useState(false);
+
   const params: PackageListQuery = {
     pageSize: PAGE_SIZE,
     ...(q ? { q } : {}),
     ...(type !== 'ALL' ? { type } : {}),
+    ...(PRICE_OPTIONS.find((o) => o.value === price)?.range ?? {}),
+    ...(months ? { durationUnit: 'MONTH' as const, durationValue: months } : {}),
   };
   const { data, isPending, isError, error, refetch } = usePackages(params);
 
@@ -77,7 +60,11 @@ export const PackagesPage = () => {
   const resetFilters = () => {
     setQ('');
     setType('ALL');
+    setPrice(undefined);
+    setMonths(undefined);
   };
+  const toggleCompare = (pkg: Package, checked: boolean) =>
+    setCompare((cur) => (checked ? [...cur, pkg] : cur.filter((p) => p.id !== pkg.id)));
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
@@ -104,8 +91,31 @@ export const PackagesPage = () => {
             style={{ width: 280 }}
           />
           <Segmented aria-label="Loại gói" options={TYPE_OPTIONS} value={type} onChange={setType} />
+          <Select
+            aria-label="Mức giá"
+            placeholder="Mức giá"
+            allowClear
+            options={PRICE_OPTIONS}
+            value={price}
+            onChange={setPrice}
+            style={{ width: 160 }}
+          />
+          <Select
+            aria-label="Thời hạn"
+            placeholder="Thời hạn"
+            allowClear
+            options={DURATION_OPTIONS}
+            value={months}
+            onChange={setMonths}
+            style={{ width: 140 }}
+          />
         </Space>
-        <Button onClick={resetFilters}>Đặt lại</Button>
+        <Space wrap size={space.md}>
+          <Button disabled={compare.length < 2} onClick={() => setComparing(true)}>
+            So sánh ({compare.length}/{MAX_COMPARE})
+          </Button>
+          <Button onClick={resetFilters}>Đặt lại</Button>
+        </Space>
       </Space>
 
       {isPending ? (
@@ -130,11 +140,20 @@ export const PackagesPage = () => {
         <Row gutter={[space.lg, space.lg]}>
           {data.data.map((pkg) => (
             <Col key={pkg.id} xs={24} md={12} xl={8}>
-              <PackageCard pkg={pkg} canBuy={canBuy} onBuy={() => navigate(`/member/purchase/${pkg.id}`)} />
+              <PackageCard
+                pkg={pkg}
+                canBuy={canBuy}
+                onBuy={() => navigate(`/member/purchase/${pkg.id}`)}
+                compared={compare.some((p) => p.id === pkg.id)}
+                compareFull={compare.length >= MAX_COMPARE}
+                onToggleCompare={(checked) => toggleCompare(pkg, checked)}
+              />
             </Col>
           ))}
         </Row>
       )}
+
+      <CompareModal open={comparing} packages={compare} onClose={() => setComparing(false)} />
     </div>
   );
 };

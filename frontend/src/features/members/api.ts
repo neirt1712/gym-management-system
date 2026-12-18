@@ -53,3 +53,18 @@ export const useDeskResetPassword = () => {
     onSuccess: (_, { id }) => void qc.invalidateQueries({ queryKey: queryKeys.member(id) }),
   });
 };
+
+export type UpdateMemberRequest = components['schemas']['UpdateMemberRequest'];
+
+/** UC20 Quầy sửa thông tin hội viên. Đổi SĐT thì SĐT mới là định danh đăng nhập. SĐT, email trùng: 409. */
+export const useUpdateMember = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: UpdateMemberRequest }) =>
+      unwrap(await api.PATCH('/members/{id}', { params: { path: { id } }, body })),
+    onSuccess: (member) => {
+      qc.setQueryData(queryKeys.member(member.id), member);
+      void qc.invalidateQueries({ queryKey: queryKeys.members() });
+    },
+  });
+};

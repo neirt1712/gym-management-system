@@ -42,6 +42,7 @@ const OrderDetailPage = page(() => import('../pages/member/OrderDetailPage'), 'O
 const OrdersPage = page(() => import('../pages/member/OrdersPage'), 'OrdersPage');
 const ProfilePage = page(() => import('../pages/member/ProfilePage'), 'ProfilePage');
 const PurchasePage = page(() => import('../pages/member/PurchasePage'), 'PurchasePage');
+const PackageDetailPage = page(() => import('../pages/public/PackageDetailPage'), 'PackageDetailPage');
 const RegisterPage = page(() => import('../pages/public/RegisterPage'), 'RegisterPage');
 const ResetPasswordPage = page(() => import('../pages/public/ResetPasswordPage'), 'ResetPasswordPage');
 const StaffMemberDetailPage = page(
@@ -49,11 +50,13 @@ const StaffMemberDetailPage = page(
   'StaffMemberDetailPage',
 );
 const StaffMembersPage = page(() => import('../pages/staff/StaffMembersPage'), 'StaffMembersPage');
+const StaffClassesPage = page(() => import('../pages/staff/StaffClassesPage'), 'StaffClassesPage');
 const StaffPaymentsPage = page(() => import('../pages/staff/StaffPaymentsPage'), 'StaffPaymentsPage');
 const SubscriptionDetailPage = page(
   () => import('../pages/member/SubscriptionDetailPage'),
   'SubscriptionDetailPage',
 );
+const TrainerClassesPage = page(() => import('../pages/trainer/TrainerClassesPage'), 'TrainerClassesPage');
 const TrainerAvailabilityPage = page(
   () => import('../pages/trainer/TrainerAvailabilityPage'),
   'TrainerAvailabilityPage',
@@ -94,7 +97,10 @@ const READY: Record<string, RouteObject['element']> = {
   '/member/training': <MemberTrainingPage />,
   '/staff/check-in': <CheckInPage />,
   '/staff/members': <StaffMembersPage />,
+  '/admin/members': <StaffMembersPage />,
   '/staff/payments': <StaffPaymentsPage />,
+  '/staff/classes': <StaffClassesPage />,
+  '/trainer/classes': <TrainerClassesPage />,
 };
 
 const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
@@ -109,6 +115,7 @@ const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
     { path: '/trainer/members/:id', element: <TrainerMemberDetailPage /> },
   ],
   STAFF: [{ path: '/staff/members/:id', element: <StaffMemberDetailPage /> }],
+  ADMIN: [{ path: '/admin/members/:id', element: <StaffMemberDetailPage /> }],
 };
 
 const roleRoutes = (role: Role): RouteObject => ({
@@ -131,6 +138,7 @@ export const routes: RouteObject[] = [
           // Q28b: chưa có trang chủ riêng, khách vào thẳng danh mục gói.
           { path: '/', element: <Navigate to="/packages" replace /> },
           { path: '/packages', element: <PackagesPage /> },
+          { path: '/packages/:id', element: <PackageDetailPage /> },
           { path: '/trainers', element: <TrainersPage /> },
           { path: '/trainers/:id', element: <TrainerProfilePage /> },
           { path: '/login', element: <LoginPage /> },

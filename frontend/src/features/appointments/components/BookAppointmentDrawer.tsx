@@ -13,20 +13,28 @@ type Props = {
   onClose: () => void;
   /** PT chọn sẵn (mở từ hồ sơ PT). */
   trainerId?: string;
+  /** Quầy, Admin đề xuất hộ hội viên này (UC23); hội viên tự đặt thì bỏ trống. */
+  memberId?: string;
   onBooked: (appointmentId: string) => void;
 };
 
 /**
- * UC23 Hội viên đề xuất lịch: chọn gói PT còn buổi, chọn PT, chọn giờ trong khung rảnh (hiện số buổi có thể đặt).
+ * UC23 Hội viên đề xuất lịch (quầy đề xuất hộ khi có `memberId`): chọn gói PT còn buổi, chọn PT, chọn giờ trong khung rảnh (hiện số buổi có thể đặt).
  * Lịch tạo ra ở trạng thái chờ PT trả lời.
  */
-export const BookAppointmentDrawer = ({ open, onClose, trainerId: presetTrainer, onBooked }: Props) => {
+export const BookAppointmentDrawer = ({
+  open,
+  onClose,
+  trainerId: presetTrainer,
+  memberId,
+  onBooked,
+}: Props) => {
   const { message } = App.useApp();
   const [subscriptionId, setSubscriptionId] = useState<string>();
   const [trainerId, setTrainerId] = useState<string | undefined>(presetTrainer);
   const [startsAt, setStartsAt] = useState<string>();
   const [note, setNote] = useState('');
-  const subs = useSubscriptions({ status: ['ACTIVE'], type: 'PT' });
+  const subs = useSubscriptions({ status: ['ACTIVE'], type: 'PT', ...(memberId ? { memberId } : {}) });
   const trainers = useTrainers({ pageSize: 100 });
   const availability = useAvailability(trainerId ?? '');
   const create = useCreateAppointment();
@@ -92,7 +100,11 @@ export const BookAppointmentDrawer = ({ open, onClose, trainerId: presetTrainer,
               }))}
             />
           ) : (
-            <Empty description="Bạn chưa có gói PT đang hiệu lực" />
+            <Empty
+              description={
+                memberId ? 'Hội viên chưa có gói PT đang hiệu lực' : 'Bạn chưa có gói PT đang hiệu lực'
+              }
+            />
           )}
         </Form.Item>
         {noSessions && (

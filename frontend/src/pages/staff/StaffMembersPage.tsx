@@ -2,6 +2,7 @@ import { App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Tag }
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useMembersBase } from '../../features/members/useMembersBase';
 import { ApiErrorAlert } from '../../app/feedback/ApiErrorAlert';
 import { DataTable, EmptyState, ErrorState, PageHeader } from '../../components';
 import { useCreateMember, useMembers, type Member } from '../../features/members/api';
@@ -21,6 +22,7 @@ const PAGE_SIZE = 20;
 /** UC20 Thêm hội viên tại quầy: tạo hồ sơ chưa có mật khẩu, xong mở chi tiết. */
 const AddMemberModal = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const navigate = useNavigate();
+  const base = useMembersBase();
   const { message } = App.useApp();
   const [form] = Form.useForm<NewMemberForm>();
   const create = useCreateMember();
@@ -47,7 +49,7 @@ const AddMemberModal = ({ open, onClose }: { open: boolean; onClose: () => void 
         onSuccess: (member) => {
           void message.success('Đã thêm hội viên');
           close();
-          navigate(`/staff/members/${member.id}`);
+          navigate(`${base}/${member.id}`);
         },
       },
     );
@@ -67,7 +69,7 @@ const AddMemberModal = ({ open, onClose }: { open: boolean; onClose: () => void 
           error={create.error}
           action={
             duplicateId && (
-              <Button size="small" onClick={() => navigate(`/staff/members/${duplicateId}`)}>
+              <Button size="small" onClick={() => navigate(`${base}/${duplicateId}`)}>
                 Mở hồ sơ
               </Button>
             )
@@ -111,6 +113,7 @@ const AddMemberModal = ({ open, onClose }: { open: boolean; onClose: () => void 
 /** UC19, UC20 Hội viên (`/staff/members`): tìm theo tên, SĐT, mã; lọc có gói hay chưa; thêm hồ sơ tại quầy. */
 export const StaffMembersPage = () => {
   const navigate = useNavigate();
+  const base = useMembersBase();
   const [q, setQ] = useState('');
   const [sub, setSub] = useState<SubFilter>('ALL');
   const [page, setPage] = useState(1);
@@ -150,7 +153,7 @@ export const StaffMembersPage = () => {
     },
     {
       title: 'Thao tác',
-      render: (_, m) => <Button onClick={() => navigate(`/staff/members/${m.id}`)}>Xem</Button>,
+      render: (_, m) => <Button onClick={() => navigate(`${base}/${m.id}`)}>Xem</Button>,
     },
   ];
 

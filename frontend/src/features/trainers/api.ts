@@ -47,3 +47,19 @@ export const useReplaceAvailability = () => {
     onSuccess: (_, { id }) => void qc.invalidateQueries({ queryKey: ['trainers', 'availability', id] }),
   });
 };
+
+export type UpdateTrainerRequest = components['schemas']['UpdateTrainerRequest'];
+
+/** UC33 Admin sửa hồ sơ, chuyên môn PT hoặc cho ngừng nhận lịch (`status: INACTIVE`). */
+export const useUpdateTrainer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: UpdateTrainerRequest }) =>
+      unwrap(await api.PATCH('/trainers/{id}', { params: { path: { id } }, body })),
+    onSuccess: (trainer) => {
+      qc.setQueryData(queryKeys.trainer(trainer.id), trainer);
+      void qc.invalidateQueries({ queryKey: queryKeys.trainers() });
+      void qc.invalidateQueries({ queryKey: queryKeys.users() });
+    },
+  });
+};

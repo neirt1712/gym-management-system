@@ -1,7 +1,6 @@
-import { App, Button, Card, Col, Descriptions, List, Row, Skeleton, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, List, Row, Skeleton, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { StatusTag } from '../../app/feedback/StatusTag';
 import { EmptyState, ErrorState, PageHeader } from '../../components';
 import { BuyForMemberDrawer } from '../../features/counter/components/BuyForMemberDrawer';
 import { CashConfirmModal, type CashToCollect } from '../../features/counter/components/CashConfirmModal';
@@ -9,37 +8,42 @@ import {
   DeskResetPasswordModal,
   type DeskResetTarget,
 } from '../../features/counter/components/DeskResetPasswordModal';
+import { EditMemberModal } from '../../features/counter/components/EditMemberModal';
 import {
   FreezeSubscriptionModal,
   type FreezeTarget,
 } from '../../features/counter/components/FreezeSubscriptionModal';
-import { useMember } from '../../features/members/api';
+import { MemberAppointmentsCard } from '../../features/counter/components/MemberAppointmentsCard';
+import { MemberCheckInsCard } from '../../features/counter/components/MemberCheckInsCard';
+import { MemberOrdersCard } from '../../features/counter/components/MemberOrdersCard';
+import { MemberProfileCard } from '../../features/counter/components/MemberProfileCard';
+import { pendingCashOf } from '../../features/counter/cash';
+import { useMember, type MemberDetail } from '../../features/members/api';
+import { useMembersBase } from '../../features/members/useMembersBase';
 import { useOrders, type Order } from '../../features/purchase/api';
 import { useUnfreezeSubscription } from '../../features/subscriptions/api';
+import { SubscriptionStatusTag } from '../../features/subscriptions/components/SubscriptionStatusTag';
+import { notStartedYet } from '../../features/subscriptions/period';
 import { getErrorCode, getErrorMessage } from '../../lib/errors';
-import { formatDate, formatDateTime, formatSessionsLeft, formatVND } from '../../lib/format';
+import { formatDate, formatSessionsLeft } from '../../lib/format';
 import { space } from '../../theme/tokens';
-
-/** Thanh toán tiền mặt đang chờ thu của một đơn, nếu có. */
-const pendingCashOf = (order: Order) =>
-  order.status === 'PENDING'
-    ? order.payments.find((p) => p.method === 'CASH' && p.status === 'PENDING')
-    : undefined;
 
 /**
  * UC19 Chi tiết hội viên (`/staff/members/:id`): gói hiện tại, đơn gần đây.
  * UC09 mua gói hộ (chỉ tiền mặt) và UC13 thu tiền ngay tại đây.
  * UC11 bảo lưu, mở lại gói; Q15 đặt lại mật khẩu hoặc kích hoạt tài khoản tại quầy.
- * Chưa có: sửa hồ sơ, lịch sử ra vào.
+ * UC20 sửa hồ sơ; UC18 lịch sử ra vào của hội viên.
  */
 export const StaffMemberDetailPage = () => {
   const { id = '' } = useParams();
+  const base = useMembersBase();
   const member = useMember(id);
   const orders = useOrders({ memberId: id, pageSize: 10 });
   const [buying, setBuying] = useState(false);
   const [collecting, setCollecting] = useState<CashToCollect | null>(null);
   const [freezing, setFreezing] = useState<FreezeTarget | null>(null);
   const [resetting, setResetting] = useState<DeskResetTarget | null>(null);
+  const [editing, setEditing] = useState<MemberDetail | null>(null);
   const unfreeze = useUnfreezeSubscription();
   const { modal, message } = App.useApp();
 
@@ -90,7 +94,7 @@ export const StaffMemberDetailPage = () => {
   return (
     <div>
       <Typography.Text type="secondary">
-        <Link to="/staff/members">Hội viên</Link> / {m.fullName}
+        <Link to={base}>Hội viên</Link> / {m.fullName}
       </Typography.Text>
       <PageHeader
         title={m.fullName}
@@ -118,9 +122,9 @@ export const StaffMemberDetailPage = () => {
                   dataSource={m.subscriptions}
                   renderItem={(s) => (
                     <List.Item
-                      extra={<StatusTag kind="subscription" value={s.status} />}
+                      extra={<SubscriptionStatusTag sub={s} />}
                       actions={[
-                        s.status === 'ACTIVE' && (
+                        s.status === 'ACTIVE' && !notStartedYet(s) && (
                           <Button
                             key="freeze"
                             onClick={() =>
@@ -156,74 +160,30 @@ export const StaffMemberDetailPage = () => {
               )}
             </Card>
 
-            <Card title="Đơn gần đây">
-              {orders.isError ? (
-                <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />
-              ) : (
-                <List
-                  loading={orders.isPending}
-                  dataSource={orders.data?.data}
-                  locale={{ emptyText: <EmptyState description="Hội viên chưa có đơn nào" /> }}
-                  renderItem={(o) => (
-                    <List.Item
-                      actions={[
-                        pendingCashOf(o) && (
-                          <Button key="collect" onClick={() => collect(o)}>
-                            Thu tiền
-                          </Button>
-                        ),
-                      ].filter(Boolean)}
-                    >
-                      <List.Item.Meta
-                        title={
-                          <Space wrap>
-                            {o.package.name}
-                            <StatusTag kind="order" value={o.status} />
-                          </Space>
-                        }
-                        description={`${formatVND(o.total)} · tạo ${formatDateTime(o.createdAt)}${
-                          o.receiptNo ? ` · biên lai ${o.receiptNo}` : ''
-                        }`}
-                      />
-                    </List.Item>
-                  )}
-                />
-              )}
-            </Card>
+            <MemberOrdersCard
+              orders={orders.data?.data}
+              loading={orders.isPending}
+              error={orders.isError ? orders.error : null}
+              onRetry={() => void orders.refetch()}
+              onCollect={collect}
+            />
           </Space>
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="Hồ sơ">
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="Họ tên">{m.fullName}</Descriptions.Item>
-              <Descriptions.Item label="Số điện thoại">{m.phone}</Descriptions.Item>
-              <Descriptions.Item label="Email">{m.email ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Ngày sinh">{m.dob ? formatDate(m.dob) : '—'}</Descriptions.Item>
-              <Descriptions.Item label="Tham gia">{formatDate(m.createdAt)}</Descriptions.Item>
-              <Descriptions.Item label="Trong phòng">
-                {m.currentCheckIn ? (
-                  <Tag color="success">Từ {formatDateTime(m.currentCheckIn.checkedInAt)}</Tag>
-                ) : (
-                  'Không'
-                )}
-              </Descriptions.Item>
-            </Descriptions>
-            <Button
-              block
-              style={{ marginTop: space.md }}
-              onClick={() =>
-                setResetting({
-                  id: m.id,
-                  fullName: m.fullName,
-                  phone: m.phone,
-                  activated: m.accountActivated,
-                })
-              }
-            >
-              {m.accountActivated ? 'Đặt lại mật khẩu' : 'Kích hoạt tài khoản'}
-            </Button>
-          </Card>
+          <MemberProfileCard
+            member={m}
+            onEdit={() => setEditing(m)}
+            onReset={() =>
+              setResetting({ id: m.id, fullName: m.fullName, phone: m.phone, activated: m.accountActivated })
+            }
+          />
+        </Col>
+        <Col xs={24}>
+          <MemberAppointmentsCard memberId={m.id} />
+        </Col>
+        <Col xs={24}>
+          <MemberCheckInsCard memberId={m.id} />
         </Col>
       </Row>
 
@@ -237,6 +197,7 @@ export const StaffMemberDetailPage = () => {
       <CashConfirmModal target={collecting} onClose={() => setCollecting(null)} />
       <FreezeSubscriptionModal target={freezing} onClose={() => setFreezing(null)} />
       <DeskResetPasswordModal target={resetting} onClose={() => setResetting(null)} />
+      <EditMemberModal member={editing} onClose={() => setEditing(null)} />
     </div>
   );
 };

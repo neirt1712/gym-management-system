@@ -22,7 +22,7 @@
 
 ## Phần 1. Khách và mua gói (UC01, UC07, UC09, UC12–UC14), khoảng 4 phút
 
-1. Mở `http://localhost:5173`: tự chuyển sang **Danh mục gói**. Lọc theo loại Gym/PT.
+1. Mở `http://localhost:5173`: tự chuyển sang **Danh mục gói**. Lọc theo loại Gym/PT, mức giá, thời hạn. Tick **So sánh** ở 2 gói → bấm **So sánh** để xem cạnh nhau. Bấm tên gói để mở trang chi tiết.
 2. **Đăng ký** tài khoản mới (SĐT chưa dùng, bỏ trống email). Vào thẳng trang hội viên, thấy "Bạn chưa có gói nào".
 3. Chọn gói Gym 1 tháng → **Mua gói**: chọn ngày bắt đầu, ngày kết thúc do BE tính → chọn **Tiền mặt** → mở đơn, thấy "Chờ thanh toán tại quầy".
 4. Cửa sổ quầy (`0900000011`): **Thanh toán** → thấy đơn vừa tạo → **Thu tiền**, nhập đúng số tiền. Nhập sai một lần trước để thấy báo lệch.
@@ -31,15 +31,17 @@
 
 ## Phần 2. Quầy (UC11, UC16–UC20, Q15), khoảng 3 phút
 
-1. **Check-in** bằng SĐT `0910000003`: check-in thành công, kèm cảnh báo gói sắp hết hạn.
+1. **Check-in** bằng SĐT `0910000003`: check-in thành công, kèm cảnh báo gói sắp hết hạn. (Máy có camera) bấm **Quét bằng camera**, đưa mã QR của hội viên lên.
 2. Check-in `0910000002`: bị chặn vì đang trong phòng → **Check-out** rồi check-in lại.
 3. **Hội viên** → tìm `0910000001` → chi tiết: gói Gym đang hiệu lực → **Bảo lưu** 7 ngày: bị chặn vì gói PT còn lịch sắp tới (thông báo đếm số lịch vướng). Thử bảo lưu gói Gym của một hội viên khác không có lịch PT để thấy thành công.
 4. Tìm `0910000005` → gói đang bảo lưu → **Mở lại gói** (xác nhận).
 5. **Thêm hội viên** tại quầy (không email) → trong chi tiết bấm **Kích hoạt tài khoản**, khách tự gõ mật khẩu → đăng nhập được bằng tài khoản đó.
+6. Trong chi tiết hội viên: **Sửa hồ sơ** (đổi SĐT), xem **Lịch sử ra vào** và **Lịch PT sắp tới**; bấm **Đặt lịch PT hộ** cho An.
+7. Hội viên `0910000002` → **Tổng quan**: thấy "Bạn đang trong phòng" → **Check-out**.
 
 ## Phần 3. Lịch PT và theo dõi tập (UC22–UC30), khoảng 4 phút
 
-1. Hội viên An (`0910000001`) → **Lịch tập**: thấy 3 lịch với trạng thái khác nhau → **Đặt lịch** với PT `0900000021` trong khung 18:00–21:00.
+1. Hội viên An (`0910000001`) → **Lịch tập**: thấy 3 lịch với trạng thái khác nhau; mở tab **Theo tuần** → **Đặt lịch** với PT `0900000021` trong khung 18:00–21:00.
 2. PT (`0900000021`) → **Lịch tập** → mở lịch vừa đặt → **Đề xuất giờ khác** (nút hiện theo `allowedActions`).
 3. Hội viên → đồng ý đề xuất → lịch thành **Đã chốt**. Chuông thông báo của hai bên có tin mới (biểu tượng theo loại).
 4. (Tùy chọn) mở cùng một lịch ở hai cửa sổ, bấm ở cửa sổ cũ sau khi cửa sổ kia đã đổi lịch: màn báo lịch đã thay đổi và tự tải lại (`STALE_VERSION`).
@@ -51,7 +53,7 @@
 1. Admin → **Lớp học** → **Tạo lớp** (chọn PT Yoga, sức chứa 2, hạn hủy 120 phút).
 2. Hội viên Dung (`0910000004`) → **Lớp học**: đăng ký lớp vừa tạo; lớp "Yoga phục hồi" hiện "Lớp đã đủ chỗ". Sang **Lớp của tôi**, hủy đăng ký một lớp còn trong hạn.
 3. Hội viên An (gói không kèm lớp) đăng ký: bị chặn, báo gói không có quyền lớp học.
-4. Admin → **Xem đăng ký** của lớp → thấy Dung. **Hủy lớp** → Dung nhận thông báo lớp bị hủy.
+4. Admin → **Xem đăng ký** của lớp → thấy Dung. Quầy (**Lớp học**) và PT Yoga (**Lớp dạy**) cũng xem được, không có nút sửa. Admin **Hủy lớp** → Dung nhận thông báo lớp bị hủy.
 
 ## Phần 5. Admin (UC08, UC31–UC35, UC39–UC43), khoảng 2 phút
 
@@ -60,7 +62,9 @@
 3. **Giao dịch**: lọc Tiền mặt + Thành công → thấy đơn ở phần 1 và người thu.
 4. **Gửi thông báo** cho Hội viên → xác nhận → "Đã gửi tới N người nhận" → hội viên thấy tin trong chuông.
 5. **Gói tập**: sửa giá một gói → mở lại đơn cũ của hội viên, giá không đổi (đơn chụp điều khoản lúc mua).
-6. **Tài khoản**: khóa một tài khoản (bắt buộc lý do) → tài khoản đó đăng nhập bị chặn.
+6. **Hội viên** (Admin dùng chung màn của quầy): tìm `0910000001`, mở chi tiết.
+7. **Tài khoản**: khóa một tài khoản (bắt buộc lý do) → tài khoản đó đăng nhập bị chặn. **Sửa** một tài khoản nhân viên; **Huấn luyện viên** → **Sửa hồ sơ** PT.
+8. (Tùy chọn) thu nhỏ trình duyệt dưới 768px: bảng thành thẻ, nút chính dính đáy màn.
 
 ## Nếu có sự cố
 

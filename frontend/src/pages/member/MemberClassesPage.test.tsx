@@ -106,4 +106,20 @@ describe('Lớp học của hội viên (UC37)', () => {
     expect(await screen.findByText('Bạn chưa đăng ký lớp nào')).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([r]) => r.url.includes('mine=true'))).toBe(true);
   });
+
+  it('nhiều lớp thì chuyển trang, gửi page lên API', async () => {
+    const fetchMock = mockApi({
+      'GET /classes': {
+        status: 200,
+        body: { data: [CLASS], meta: { page: 1, pageSize: 12, total: 20, totalPages: 2 } },
+      },
+    });
+    renderApp('/member/classes', 'MEMBER');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByTitle('2', {}, { timeout: 30_000 }));
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).searchParams.get('page') === '2')).toBe(true),
+    );
+  });
 });

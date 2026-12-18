@@ -4,15 +4,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DataTable, EmptyState, ErrorState, PageHeader } from '../../components';
 import { useTrainers, type Trainer } from '../../features/trainers/api';
+import { EditTrainerModal } from '../../features/trainers/components/EditTrainerModal';
 import { space } from '../../theme/tokens';
 
 /**
  * UC22, UC33 Huấn luyện viên (`/admin/trainers`): danh sách PT, mở hồ sơ và khung giờ.
- * Tạo PT, khóa tài khoản PT làm ở màn Tài khoản. Sửa hồ sơ PT thay PT chưa làm.
+ * Tạo PT, khóa tài khoản PT làm ở màn Tài khoản. Sửa hồ sơ, chuyên môn, ngừng nhận lịch ở đây (UC33).
  */
 export const AdminTrainersPage = () => {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
+  const [editing, setEditing] = useState<Trainer | null>(null);
   const { data, isPending, isFetching, isError, error, refetch } = useTrainers({
     pageSize: 100,
     ...(q ? { q } : {}),
@@ -41,7 +43,12 @@ export const AdminTrainersPage = () => {
     },
     {
       title: 'Thao tác',
-      render: (_, t) => <Button onClick={() => navigate(`/trainers/${t.id}`)}>Xem hồ sơ</Button>,
+      render: (_, t) => (
+        <Space>
+          <Button onClick={() => setEditing(t)}>Sửa hồ sơ</Button>
+          <Button onClick={() => navigate(`/trainers/${t.id}`)}>Xem hồ sơ</Button>
+        </Space>
+      ),
     },
   ];
 
@@ -76,6 +83,7 @@ export const AdminTrainersPage = () => {
           />
         </Card>
       )}
+      <EditTrainerModal trainer={editing} onClose={() => setEditing(null)} />
     </div>
   );
 };

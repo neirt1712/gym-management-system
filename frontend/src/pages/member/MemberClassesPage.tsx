@@ -1,4 +1,4 @@
-import { App, Button, Col, Row, Segmented, Skeleton } from 'antd';
+import { App, Button, Col, Pagination, Row, Segmented, Skeleton } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../../components';
@@ -14,6 +14,8 @@ import { space } from '../../theme/tokens';
 
 type Tab = 'ALL' | 'MINE';
 
+const PAGE_SIZE = 12;
+
 /**
  * UC37 Lớp học của hội viên (`/member/classes`): xem lớp sắp tới, đăng ký, hủy đăng ký trước hạn hủy.
  * Tab "Lớp của tôi" gọi `GET /classes?mine=true`.
@@ -22,10 +24,16 @@ export const MemberClassesPage = () => {
   const { modal, message } = App.useApp();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('ALL');
+  const [page, setPage] = useState(1);
   const { data, isPending, isError, error, refetch } = useClasses({
     ...(tab === 'MINE' ? { mine: true } : {}),
-    pageSize: 50,
+    page,
+    pageSize: PAGE_SIZE,
   });
+  const switchTab = (t: Tab) => {
+    setTab(t);
+    setPage(1);
+  };
   const enroll = useEnrollClass();
   const cancel = useCancelClassEnrollment();
 
@@ -63,7 +71,7 @@ export const MemberClassesPage = () => {
       <Segmented<Tab>
         aria-label="Nhóm lớp"
         value={tab}
-        onChange={setTab}
+        onChange={switchTab}
         options={[
           { label: 'Lớp sắp tới', value: 'ALL' },
           { label: 'Lớp của tôi', value: 'MINE' },
@@ -78,7 +86,7 @@ export const MemberClassesPage = () => {
         tab === 'MINE' ? (
           <EmptyState
             description="Bạn chưa đăng ký lớp nào"
-            action={<Button onClick={() => setTab('ALL')}>Xem lớp sắp tới</Button>}
+            action={<Button onClick={() => switchTab('ALL')}>Xem lớp sắp tới</Button>}
           />
         ) : (
           <EmptyState
@@ -87,18 +95,31 @@ export const MemberClassesPage = () => {
           />
         )
       ) : (
-        <Row gutter={[space.md, space.md]}>
-          {data.data.map((c) => (
-            <Col key={c.id} xs={24} md={12} xl={8}>
-              <ClassCard
-                gymClass={c}
-                busy={busyId === c.id}
-                onEnroll={() => onEnroll(c)}
-                onCancel={() => onCancel(c)}
-              />
-            </Col>
-          ))}
-        </Row>
+        <>
+          <Row gutter={[space.md, space.md]}>
+            {data.data.map((c) => (
+              <Col key={c.id} xs={24} md={12} xl={8}>
+                <ClassCard
+                  gymClass={c}
+                  busy={busyId === c.id}
+                  onEnroll={() => onEnroll(c)}
+                  onCancel={() => onCancel(c)}
+                />
+              </Col>
+            ))}
+          </Row>
+          {data.meta.totalPages > 1 && (
+            <Pagination
+              current={data.meta.page}
+              pageSize={PAGE_SIZE}
+              total={data.meta.total}
+              onChange={setPage}
+              showSizeChanger={false}
+              align="center"
+              style={{ marginTop: space.lg }}
+            />
+          )}
+        </>
       )}
     </div>
   );
