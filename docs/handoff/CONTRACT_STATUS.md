@@ -23,9 +23,9 @@ Giá trị:
 | Hội viên | 4 | Đủ | Đang làm (đủ 4 API + đặt lại mật khẩu tại quầy Q15; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Real (màn quầy, 08/11) | 21/10 (Hồng Anh) |
 | PT | 6 | Đủ | Đang làm (code xong 08/11, nhánh `tsonw4-tich-hop`, e2e xanh 10/11, chờ merge PR #26) | Mock (màn xong 08/11 theo openapi, chờ BE) | 04/11 (Hồng Anh) |
 | Lịch PT | 7 | Đủ | Đang làm (code xong 08/11, nhánh `tsonw4-tich-hop`, e2e xanh 10/11, chờ merge PR #26) | Mock (màn xong 08/11 theo openapi, chờ BE) | 06/11; complete 12/11 (Triển) |
-| Theo dõi tập | 5 | Đủ | Đang làm (đủ 5 API; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Chưa | 13/11 (Hồng Anh) |
+| Theo dõi tập | 5 | Đủ | Đang làm (đủ 5 API; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Mock (màn xong 18/12 theo openapi 0.2.3, chưa thử trên backend thật) | 13/11 (Hồng Anh) |
 | Tài khoản | 6 | Đủ | Đang làm (code xong 08/11, nhánh `tsonw4-tich-hop`, e2e xanh 10/11, chờ merge PR #26) | Mock (màn xong 08/11 theo openapi, chờ BE) | 16/10 (Hồng Anh) |
-| Lớp học | 7 | Đủ | Đang làm (đủ 7 API; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Chưa | 20/11 (Triển) |
-| Báo cáo | 4 | Đủ | Đang làm (đủ 4 API gồm xuất Excel; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Chưa | 26/11 (Triển) |
+| Lớp học | 7 | Đủ | Đang làm (đủ 7 API; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Mock (màn xong 18/12 theo openapi 0.2.3, chưa thử trên backend thật) | 20/11 (Triển) |
+| Báo cáo | 4 | Đủ | Đang làm (đủ 4 API gồm xuất Excel; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Mock (màn xong 18/12 theo openapi 0.2.3, chưa thử trên backend thật) | 26/11 (Triển) |
 | Thông báo | 3 | Đủ | Đang làm (đủ 3 API gồm broadcast; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Mock (màn xong 08/11 theo openapi, chờ BE) | 28/10; broadcast 20/11 (Hồng Anh) |
 | Vận hành | 1 | Đủ | Đang làm (`GET /health` có từ PR #21, e2e xanh 28/11) | — | 09/10 (Triển) |
