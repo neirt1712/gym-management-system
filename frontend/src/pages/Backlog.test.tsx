@@ -172,6 +172,37 @@ describe('Tài khoản (UC34)', () => {
     expect(await screen.findByText('Đã khóa tài khoản')).toBeInTheDocument();
     expect(await bodyOf(fetchMock, '/status')).toEqual({ status: 'LOCKED', reason: 'Nghỉ việc' });
   });
+
+  it('Admin không thấy nút khóa, đổi vai trò trên tài khoản của mình (Q25d)', async () => {
+    const admin = (id: string, fullName: string) => ({
+      id,
+      fullName,
+      phone: '0900000001',
+      email: null,
+      dob: null,
+      avatarUrl: null,
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      shift: null,
+      trainer: null,
+      createdAt: '2026-10-08T09:00:00+07:00',
+    });
+    mockApi({
+      'GET /users': list([
+        admin('11111111-1111-4111-8111-111111111111', 'Admin Đang Dùng'), // id tài khoản Admin mẫu
+        admin('11111111-1111-4111-8111-111111111112', 'Admin Khác'),
+      ]),
+    });
+    renderApp('/admin/users', 'ADMIN');
+
+    const mine = (await screen.findByText('Admin Đang Dùng', {}, { timeout: 30_000 })).closest('tr')!;
+    const other = screen.getByText('Admin Khác').closest('tr')!;
+    expect(within(mine).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
+    expect(within(mine).queryByRole('button', { name: 'Khóa' })).toBeNull();
+    expect(within(mine).queryByRole('button', { name: 'Đổi vai trò' })).toBeNull();
+    expect(within(other).getByRole('button', { name: 'Khóa' })).toBeInTheDocument();
+    expect(within(other).getByRole('button', { name: 'Đổi vai trò' })).toBeInTheDocument();
+  });
 });
 
 describe('Chuông thông báo (UC42)', () => {
