@@ -2634,8 +2634,11 @@ export interface components {
             reason: string;
         };
         UpdateUserRoleRequest: {
-            /** @enum {string} */
-            role: "ADMIN" | "STAFF" | "TRAINER";
+            /**
+             * @description Gửi MEMBER thì BE trả `422 ROLE_CHANGE_NOT_ALLOWED` (không đổi từ hoặc sang hội viên).
+             * @enum {string}
+             */
+            role: "ADMIN" | "STAFF" | "TRAINER" | "MEMBER";
             reason: string;
         };
         /** @description Một buổi lớp (tên schema tránh từ khóa `class`). */
@@ -2743,8 +2746,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description Loại thông báo, ví dụ `PAYMENT_SUCCESS`, `PAYMENT_FAILED`, `SUBSCRIPTION_EXPIRING`, `BROADCAST`.
-             *     Danh sách đủ chốt khi làm module thông báo (Hồng Anh). FE hiển thị `title`, `body`; chỉ dùng `type` để chọn biểu tượng.
+             * @description Loại thông báo: `PAYMENT_SUCCESS`, `PAYMENT_FAILED`, `APPOINTMENT_PROPOSED`, `APPOINTMENT_REJECTED`,
+             *     `APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`,
+             *     `APPOINTMENT_REMINDER`, `APPOINTMENT_CONFIRM_REMINDER`, `CLASS_CANCELLED`, `SUBSCRIPTION_FROZEN`,
+             *     `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_EXPIRING`, `BROADCAST` (Q27i). Có thể thêm loại mới; FE hiển thị
+             *     `title`, `body`, chỉ dùng `type` để chọn biểu tượng, loại lạ thì dùng biểu tượng mặc định.
              */
             type: string;
             title: string;
