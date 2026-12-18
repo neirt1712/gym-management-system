@@ -11,6 +11,7 @@ import {
   QrcodeOutlined,
   TeamOutlined,
   UserOutlined,
+  ReadOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import type { ReactNode } from 'react';
@@ -70,6 +71,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
       uc: 'UC28–UC30',
       owner: 'Bằng',
     },
+    { path: '/trainer/classes', label: 'Lớp dạy', icon: <ReadOutlined />, uc: 'UC38', owner: 'Bằng' },
   ],
   STAFF: [
     { path: '/staff/check-in', label: 'Check-in', icon: <QrcodeOutlined />, uc: 'UC16–UC18', owner: 'Bằng' },
@@ -87,10 +89,18 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
       uc: 'UC13, UC14',
       owner: 'Bằng',
     },
+    { path: '/staff/classes', label: 'Lớp học', icon: <ReadOutlined />, uc: 'UC38', owner: 'Bằng' },
   ],
   ADMIN: [
     { path: '/admin', label: 'Tổng quan', icon: <DashboardOutlined />, uc: 'UC39–UC41', owner: 'Bằng' },
     { path: '/admin/packages', label: 'Gói tập', icon: <AppstoreOutlined />, uc: 'UC08', owner: 'Bằng' },
+    {
+      path: '/admin/members',
+      label: 'Hội viên',
+      icon: <TeamOutlined />,
+      uc: 'UC11, UC19 (Q14)',
+      owner: 'Bằng',
+    },
     { path: '/admin/users', label: 'Tài khoản', icon: <UserOutlined />, uc: 'UC31–UC35', owner: 'Bằng' },
     {
       path: '/admin/trainers',

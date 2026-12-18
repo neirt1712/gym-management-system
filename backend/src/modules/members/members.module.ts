@@ -1,9 +1,14 @@
 import { Module } from '@nestjs/common';
+import { MemberPasswordService } from './member-password.service';
+import { MembersController } from './members.controller';
+import { MembersService } from './members.service';
 
 /**
- * Hội viên (4 endpoint).
- * UC: UC19, UC20, UC28 · Người làm: Hồng Anh. Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
- * Còn rỗng: thêm controller, service, dto/ khi làm endpoint (skill /be-endpoint).
+ * Hội viên (4 endpoint + đặt lại mật khẩu tại quầy theo Q15).
+ * UC: UC04, UC19, UC20, UC28 · Người làm: Hồng Anh, Triển (gộp từ 23/11). Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
  */
-@Module({})
+@Module({
+  controllers: [MembersController],
+  providers: [MembersService, MemberPasswordService],
+})
 export class MembersModule {}
