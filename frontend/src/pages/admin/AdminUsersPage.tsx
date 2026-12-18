@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StatusTag } from '../../app/feedback/StatusTag';
 import { ROLE_LABEL, type Role } from '../../app/roles';
 import { DataTable, EmptyState, ErrorState, PageHeader } from '../../components';
+import { useAuth } from '../../features/auth';
 import { useUsers, type User, type UserListQuery } from '../../features/users/api';
 import { CreateUserModal } from '../../features/users/components/CreateUserModal';
 import { EditUserModal } from '../../features/users/components/EditUserModal';
@@ -15,6 +16,7 @@ const PAGE_SIZE = 20;
 
 /** UC31–UC35 Tài khoản (`/admin/users`): tìm, lọc, tạo Staff/PT, sửa thông tin, khóa/mở, đổi vai trò. */
 export const AdminUsersPage = () => {
+  const { user: me } = useAuth();
   const [q, setQ] = useState('');
   const [role, setRole] = useState<Role | 'ALL'>('ALL');
   const [page, setPage] = useState(1);
@@ -40,10 +42,13 @@ export const AdminUsersPage = () => {
       render: (_, u) => (
         <Space>
           <Button onClick={() => setEditing(u)}>Sửa</Button>
-          <Button danger={u.status === 'ACTIVE'} onClick={() => setDialog({ user: u, kind: 'STATUS' })}>
-            {u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-          </Button>
-          {u.role !== 'MEMBER' && (
+          {/* Q25(d): không tự khóa, tự đổi vai trò của mình, tránh hệ thống mất Admin */}
+          {u.id !== me?.id && (
+            <Button danger={u.status === 'ACTIVE'} onClick={() => setDialog({ user: u, kind: 'STATUS' })}>
+              {u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+            </Button>
+          )}
+          {u.role !== 'MEMBER' && u.id !== me?.id && (
             <Button onClick={() => setDialog({ user: u, kind: 'ROLE' })}>Đổi vai trò</Button>
           )}
         </Space>
