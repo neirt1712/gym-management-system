@@ -1,7 +1,7 @@
 # Kế hoạch hoàn thành frontend (05/12 – 12/12/2026)
 
 - **Người viết:** Sơn (FE Lead), cùng Claude, ngày 05/12 (tuần 9).
-- **Trạng thái:** Sơn duyệt **phương án A** ngày 05/12. Màn bỏ, thu gọn và việc nhận trễ hạn chờ Huy Trường chốt (OPEN_QUESTIONS Q28).
+- **Trạng thái:** Sơn duyệt **phương án A** ngày 05/12. Màn bỏ, thu gọn và việc nhận trễ hạn đã chốt 18/12 (OPEN_QUESTIONS Q28).
 - **Mốc còn lại:** đóng băng code **09/12**, nộp bài **12/12**. Hạn đóng chức năng 30/11 đã qua.
 - **Nguồn đối chiếu:** `docs/design/fe-architecture.md` (bản đồ route), `docs/plan/fe-plan.md`, `frontend/src/app/router.tsx` và `navigation.tsx` trên `origin/develop` ngày 05/12, `docs/api/openapi.yaml`.
 
@@ -109,7 +109,7 @@ Mỗi màn một nhánh `<ten>w9-<mo-ta>` (tuần 10 dùng `w10`), một PR vào
 | 11/12 (T6) | Tổng duyệt demo cả nhóm trên một máy; sửa lỗi chữ, giao diện nhỏ | Như Sơn | Như Sơn | Điều phối tổng duyệt |
 | 12/12 (T7) | Nộp bài | | | Nộp bài |
 
-## 5. Cần Huy Trường chốt (OPEN_QUESTIONS Q28)
+## 5. Đã chốt 18/12 (OPEN_QUESTIONS Q28)
 
 - (a) Bỏ màn `/activate`: openapi không có API kích hoạt công khai; kích hoạt làm tại quầy qua `POST /members/{id}/reset-password` (Q15, Q27j `MEMBER_ACTIVATE`).
 - (b) Thu gọn: `/` chuyển sang `/packages`; Dashboard không biểu đồ (không thêm Recharts); kế hoạch tập: hội viên chỉ xem; không Playwright, thay bằng kịch bản test tay; responsive chỉ cổng hội viên.
