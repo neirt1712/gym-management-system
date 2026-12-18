@@ -41,7 +41,9 @@ Người duyệt đồng ý thì chuyển sang "Đã trả lời"; không đồn
 | Q27i | Loại thông báo mới (`type`) | `CLASS_CANCELLED`, `SUBSCRIPTION_FROZEN`, `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_EXPIRING`, `APPOINTMENT_REMINDER`, `APPOINTMENT_CONFIRM_REMINDER`, `BROADCAST` | Sơn (biểu tượng chuông) | `classes`, `subscriptions`, `jobs`, `notifications` |
 | Q27j | Tên action audit mới | `SUBSCRIPTION_FREEZE`, `SUBSCRIPTION_UNFREEZE`, `MEMBER_PASSWORD_RESET`, `MEMBER_ACTIVATE` (đặt mật khẩu tại quầy cho tài khoản chưa kích hoạt) | Huy Trường | `subscription-freeze.service.ts`, `member-password.service.ts` |
 | Q27k | Thư viện và biến môi trường mới | Thêm `exceljs` (xuất Excel) và `nodemailer` (gửi mail, có trong danh sách công nghệ của `backend/CLAUDE.md`). Biến mới: `SMTP_HOST` (mặc định localhost), `SMTP_PORT` (1025, MailHog), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (link FE trong mail, mặc định http://localhost:5173). Chưa thêm vào `.env.example` (Claude không được đọc file .env*) | Hồng Anh (thêm `.env.example`) | `common/mail/`, `reports-export.service.ts` |
-| Q27l | `openapi.yaml` tự mâu thuẫn ở `PATCH /users/{id}/role` | Schema chỉ cho ADMIN/STAFF/TRAINER nhưng mô tả ghi "sang MEMBER trả 422". Code làm theo mô tả (nhận MEMBER để trả 422). Triển sửa schema sau | Triển | `users/dto/user.dto.ts` |
+| Q27l | `openapi.yaml` tự mâu thuẫn ở `PATCH /users/{id}/role` | Schema chỉ cho ADMIN/STAFF/TRAINER nhưng mô tả ghi "sang MEMBER trả 422". Code làm theo mô tả (nhận MEMBER để trả 422). **Đã sửa** ở openapi 0.2.3 (thêm MEMBER vào enum) | Triển | `users/dto/user.dto.ts` |
+| Q27m | Giới hạn request chung theo IP (be-plan tuần 8) | 300 request/phút/IP (`RATE_LIMIT_PER_MINUTE`), quá thì `429 RATE_LIMITED`; IPN VNPay không giới hạn. Thêm thư viện `helmet`, `@nestjs/throttler` (có trong kế hoạch tuần 8 và danh sách công nghệ) | Huy Trường | `app.module.ts`, `app.setup.ts` |
+| Q27n | Index cho báo cáo | Thêm `orders(status, paid_at)`, `payments(status, paid_at)` (migration `report_indexes`, đo EXPLAIN trước khi thêm: `docs/handoff/ra-soat-backend-2026-11-28.md`) | Hồng Anh (DB) | `prisma/schema.prisma` |
 
 ## Đang mở
 

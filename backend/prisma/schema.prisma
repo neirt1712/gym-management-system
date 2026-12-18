@@ -284,6 +284,8 @@ model Order {
 
   @@index([memberId, status])
   @@index([status, expiresAt])
+  // Báo cáo doanh thu, gói bán chạy: đơn PAID trong khoảng ngày (EXPLAIN 28/11 với 60k đơn: 7,1 ms → 0,9 ms)
+  @@index([status, paidAt])
   @@map("orders")
 }
 
@@ -308,6 +310,8 @@ model Payment {
   confirmer User? @relation("PaymentConfirmedBy", fields: [confirmedBy], references: [id])
 
   @@index([orderId])
+  // Báo cáo doanh thu: payment SUCCESS theo paid_at (EXPLAIN 28/11 với 60k payment: 13,3 ms → 2,1 ms)
+  @@index([status, paidAt])
   @@map("payments")
 }
 

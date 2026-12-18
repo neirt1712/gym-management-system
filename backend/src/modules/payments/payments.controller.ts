@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Ip, Param, Post, Query } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { CurrentUser, Public, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/http/request-context';
 import { ConfirmCashDto, CreatePaymentDto, ListPaymentsQueryDto } from './dto/payment.dto';
@@ -26,7 +27,8 @@ export class PaymentsController {
     return this.payments.list(query, user);
   }
 
-  /** Chỉ VNPay gọi; tham số vnp_* không theo DTO nên đọc thẳng từ query thô. */
+  /** Chỉ VNPay gọi; tham số vnp_* không theo DTO nên đọc thẳng từ query thô. Không giới hạn tần suất (VNPay gửi lặp). */
+  @SkipThrottle()
   @Public()
   @Get('payments/vnpay/ipn')
   ipn(@Query() params: Record<string, string>) {

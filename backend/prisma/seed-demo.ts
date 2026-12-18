@@ -7,7 +7,10 @@
  *   (1 đã tập, 1 đã chốt sắp tới, 1 đang chờ PT trả lời), 1 lượt check-in đã ra, thông báo.
  * - Hội viên 0910000002: gói Gym đang hiệu lực, đang trong phòng (lượt chưa check-out).
  * - Hội viên 0910000003: gói Gym còn 5 ngày (để thấy cảnh báo sắp hết hạn khi check-in).
- * - PT 0900000021: khung giờ rảnh 18:00–21:00 các ngày trong tuần, 4 tuần tới.
+ * - PT 0900000021: khung giờ rảnh 18:00–21:00 các ngày trong tuần, 4 tuần tới; kế hoạch tập + 2 ghi chú cho 0910000001.
+ * - Hội viên 0910000004: gói Gym 12 tháng kèm lớp, đã đăng ký 2 lớp (lớp "Yoga phục hồi" 1 chỗ đã đầy).
+ * - Hội viên 0910000005: gói Gym 3 tháng đang bảo lưu 10 ngày.
+ * - PT 0900000023 (Yoga): 3 lớp sắp tới và 1 lớp đã hủy.
  */
 import { PrismaClient, type Package } from '@prisma/client';
 
@@ -237,6 +240,139 @@ async function main() {
     });
   }
 
+  // ---------- Gói kèm lớp, gói đang bảo lưu (thêm 28/11) ----------
+  const yogaUser = need(
+    await prisma.user.findUnique({ where: { phone: '0900000023' }, include: { trainer: true } }),
+    'PT 0900000023',
+  );
+  const yoga = need(yogaUser.trainer, 'hồ sơ PT 0900000023');
+  const classPkg = need(
+    await prisma.package.findFirst({ where: { name: 'Gym 12 tháng kèm lớp' } }),
+    'gói Gym 12 tháng kèm lớp',
+  );
+  const gym3 = need(await prisma.package.findFirst({ where: { name: 'Gym 3 tháng' } }), 'gói Gym 3 tháng');
+  const dung = await memberByPhone('0910000004');
+  const em = await memberByPhone('0910000005');
+  await paidSubscription({
+    n: 5,
+    memberId: dung.member.id,
+    pkg: classPkg,
+    startsOn: addDays(today, -20),
+    endsOn: addDays(today, 344),
+    staffId: staff.id,
+  });
+  const emSub = await paidSubscription({
+    n: 6,
+    memberId: em.member.id,
+    pkg: gym3,
+    startsOn: addDays(today, -30),
+    endsOn: addDays(today, 59),
+    staffId: staff.id,
+  });
+  // Đang bảo lưu 10 ngày từ 2 ngày trước (Staff mở lại sớm được, hoặc job tự mở khi hết kỳ)
+  await prisma.subscription.update({
+    where: { id: emSub.id },
+    data: {
+      status: 'FROZEN',
+      frozenFrom: dateOnly(addDays(today, -2)),
+      frozenDays: 10,
+      freezeReason: 'Đi công tác',
+    },
+  });
+
+  // ---------- Lớp học của PT Yoga ----------
+  const classes = [
+    { n: 1, name: 'Yoga sáng', day: addDays(today, 1), hour: 6, capacity: 15, status: 'SCHEDULED' as const },
+    {
+      n: 2,
+      name: 'Yoga phục hồi',
+      day: addDays(today, 3),
+      hour: 18,
+      capacity: 1,
+      status: 'SCHEDULED' as const,
+    },
+    {
+      n: 3,
+      name: 'Yoga cơ bản',
+      day: addDays(today, 5),
+      hour: 18,
+      capacity: 20,
+      status: 'SCHEDULED' as const,
+    },
+    {
+      n: 4,
+      name: 'Yoga tối (đã hủy)',
+      day: addDays(today, 2),
+      hour: 19,
+      capacity: 15,
+      status: 'CANCELLED' as const,
+    },
+  ];
+  for (const c of classes) {
+    await prisma.class.upsert({
+      where: { id: demoId(500 + c.n) },
+      update: {},
+      create: {
+        id: demoId(500 + c.n),
+        name: c.name,
+        description: 'Lớp demo, mang thảm riêng.',
+        trainerId: yoga.id,
+        capacity: c.capacity,
+        startsAt: at(c.day, c.hour),
+        endsAt: at(c.day, c.hour + 1),
+        status: c.status,
+      },
+    });
+  }
+  // Dũng đã đăng ký lớp 1 và lớp 2 (lớp 2 chỉ 1 chỗ nên đã đầy)
+  for (const [n, classN] of [
+    [1, 1],
+    [2, 2],
+  ]) {
+    await prisma.classEnrollment.upsert({
+      where: { id: demoId(600 + n) },
+      update: {},
+      create: { id: demoId(600 + n), classId: demoId(500 + classN), memberId: dung.member.id },
+    });
+  }
+
+  // ---------- Kế hoạch tập và ghi chú của PT 0900000021 cho An ----------
+  await prisma.trainingPlan.upsert({
+    where: { id: demoId(701) },
+    update: {},
+    create: {
+      id: demoId(701),
+      memberId: an.member.id,
+      trainerId: trainer.id,
+      title: 'Tăng cơ 8 tuần',
+      progressPercent: 25,
+      exercises: [
+        { name: 'Squat', sets: 4, reps: 10, weightKg: 50, durationMinutes: null, note: null },
+        { name: 'Bench press', sets: 4, reps: 8, weightKg: 40, durationMinutes: null, note: 'Có người phụ' },
+        { name: 'Chạy bộ', sets: null, reps: null, weightKg: null, durationMinutes: 15, note: 'Khởi động' },
+      ],
+    },
+  });
+  const trainingNotes = [
+    { n: 1, content: 'Buổi đầu: đo chỉ số, hướng dẫn kỹ thuật squat.', progress: 10, daysAgo: 10 },
+    { n: 2, content: 'Tăng tạ squat lên 50kg, kỹ thuật ổn.', progress: 25, daysAgo: 3 },
+  ];
+  for (const t of trainingNotes) {
+    await prisma.trainingNote.upsert({
+      where: { id: demoId(710 + t.n) },
+      update: {},
+      create: {
+        id: demoId(710 + t.n),
+        memberId: an.member.id,
+        trainerId: trainer.id,
+        planId: demoId(701),
+        content: t.content,
+        progressPercent: t.progress,
+        createdAt: at(addDays(today, -t.daysAgo), 19),
+      },
+    });
+  }
+
   // ---------- Thông báo ----------
   const notifications = [
     {
@@ -277,7 +413,8 @@ async function main() {
 
   process.stdout.write(
     'Seed demo xong: hội viên 0910000001 (Gym + PT, 3 lịch PT), 0910000002 (đang trong phòng), ' +
-      '0910000003 (gói sắp hết hạn); PT 0900000021 có khung giờ 4 tuần.\n',
+      '0910000003 (gói sắp hết hạn), 0910000004 (gói kèm lớp, 2 lớp), 0910000005 (đang bảo lưu); ' +
+      'PT 0900000021 có khung giờ 4 tuần và kế hoạch tập; PT 0900000023 có 4 lớp.\n',
   );
 }
 

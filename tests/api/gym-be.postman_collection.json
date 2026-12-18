@@ -1,26 +1,110 @@
 {
   "info": {
     "name": "Gym BE — Xác thực, hồ sơ, đơn hàng, thanh toán, gói hội viên",
-    "description": "Request mẫu cho Huy Trường test API thật (Triển, 08/11/2026). Hợp đồng: docs/api/openapi.yaml 0.2.2.\nChạy theo thứ tự từ trên xuống (Run collection). Cần backend chạy local và đã `npm run seed`.\nĐiền biến `seedPassword` (giá trị SEED_DEFAULT_PASSWORD trong backend/.env) và `vnpHashSecret` (VNPAY_HASH_SECRET) ở tab Variables của collection; không commit giá trị thật.",
+    "description": "Request mẫu cho Huy Trường test API thật (Triển, 08/11/2026). Hợp đồng: docs/api/openapi.yaml 0.2.3.\nChạy theo thứ tự từ trên xuống (Run collection). Cần backend chạy local và đã `npm run seed`.\nĐiền biến `seedPassword` (giá trị SEED_DEFAULT_PASSWORD trong backend/.env) và `vnpHashSecret` (VNPAY_HASH_SECRET) ở tab Variables của collection; không commit giá trị thật.\nThêm 28/11 (Triển): mục 7–12 cho lớp học, bảo lưu, theo dõi tập, báo cáo, quên mật khẩu, thông báo chủ động. Mục 7, 9 cần `npm run seed:demo`; mục 8 chạy sau mục 3; mục 11 chạy sau mục 1.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
-    { "key": "seedPassword", "value": "" },
-    { "key": "vnpHashSecret", "value": "" },
-    { "key": "memberPhone", "value": "0910000001" },
-    { "key": "staffPhone", "value": "0900000011" },
-    { "key": "memberToken", "value": "" },
-    { "key": "staffToken", "value": "" },
-    { "key": "packageId", "value": "" },
-    { "key": "packagePrice", "value": "" },
-    { "key": "orderId", "value": "" },
-    { "key": "paymentId", "value": "" },
-    { "key": "vnpOrderId", "value": "" },
-    { "key": "merchantRef", "value": "" },
-    { "key": "vnpAmount", "value": "" },
-    { "key": "newPhone", "value": "" },
-    { "key": "newToken", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "seedPassword",
+      "value": ""
+    },
+    {
+      "key": "vnpHashSecret",
+      "value": ""
+    },
+    {
+      "key": "memberPhone",
+      "value": "0910000001"
+    },
+    {
+      "key": "staffPhone",
+      "value": "0900000011"
+    },
+    {
+      "key": "memberToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "packageId",
+      "value": ""
+    },
+    {
+      "key": "packagePrice",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "vnpOrderId",
+      "value": ""
+    },
+    {
+      "key": "merchantRef",
+      "value": ""
+    },
+    {
+      "key": "vnpAmount",
+      "value": ""
+    },
+    {
+      "key": "newPhone",
+      "value": ""
+    },
+    {
+      "key": "newToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "ptToken",
+      "value": ""
+    },
+    {
+      "key": "classMemberToken",
+      "value": ""
+    },
+    {
+      "key": "yogaTrainerId",
+      "value": ""
+    },
+    {
+      "key": "classId",
+      "value": ""
+    },
+    {
+      "key": "subscriptionId",
+      "value": ""
+    },
+    {
+      "key": "anMemberId",
+      "value": ""
+    },
+    {
+      "key": "planId",
+      "value": ""
+    },
+    {
+      "key": "newMemberId",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -28,11 +112,21 @@
       "item": [
         {
           "name": "GET /health — server và DB sống",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, status ok', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });",
-            "pm.test('có header x-request-id', () => pm.expect(pm.response.headers.get('x-request-id')).to.be.a('string'));"
-          ] } }],
-          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, status ok', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });",
+                  "pm.test('có header x-request-id', () => pm.expect(pm.response.headers.get('x-request-id')).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
         }
       ]
     },
@@ -41,109 +135,235 @@
       "item": [
         {
           "name": "POST /auth/login — hội viên (lưu memberToken)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, có accessToken 15 phút', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().expiresIn).to.eql(900); });",
-            "pm.test('đặt cookie refresh_token HttpOnly', () => pm.expect(pm.response.headers.get('set-cookie') || '').to.include('HttpOnly'));",
-            "pm.test('không trả passwordHash', () => pm.expect(pm.response.json().user).to.not.have.property('passwordHash'));",
-            "pm.collectionVariables.set('memberToken', pm.response.json().accessToken);"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, có accessToken 15 phút', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().expiresIn).to.eql(900); });",
+                  "pm.test('đặt cookie refresh_token HttpOnly', () => pm.expect(pm.response.headers.get('set-cookie') || '').to.include('HttpOnly'));",
+                  "pm.test('không trả passwordHash', () => pm.expect(pm.response.json().user).to.not.have.property('passwordHash'));",
+                  "pm.collectionVariables.set('memberToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"phone\": \"{{memberPhone}}\", \"password\": \"{{seedPassword}}\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"{{memberPhone}}\", \"password\": \"{{seedPassword}}\" }"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
           "name": "POST /auth/login — Staff (lưu staffToken)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, vai trò STAFF', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('STAFF'); });",
-            "pm.collectionVariables.set('staffToken', pm.response.json().accessToken);"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, vai trò STAFF', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('STAFF'); });",
+                  "pm.collectionVariables.set('staffToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"phone\": \"{{staffPhone}}\", \"password\": \"{{seedPassword}}\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"{{staffPhone}}\", \"password\": \"{{seedPassword}}\" }"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
           "name": "POST /auth/login — sai mật khẩu → 401 INVALID_CREDENTIALS",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('401 INVALID_CREDENTIALS, có requestId', () => { pm.response.to.have.status(401); const e = pm.response.json().error; pm.expect(e.code).to.eql('INVALID_CREDENTIALS'); pm.expect(e.requestId).to.be.a('string'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401 INVALID_CREDENTIALS, có requestId', () => { pm.response.to.have.status(401); const e = pm.response.json().error; pm.expect(e.code).to.eql('INVALID_CREDENTIALS'); pm.expect(e.requestId).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"phone\": \"0910000030\", \"password\": \"sai-mat-khau\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"0910000030\", \"password\": \"sai-mat-khau\" }"
+            },
             "url": "{{baseUrl}}/auth/login"
           }
         },
         {
           "name": "POST /auth/register — khách mới (SĐT ngẫu nhiên)",
           "event": [
-            { "listen": "prerequest", "script": { "exec": [
-              "pm.collectionVariables.set('newPhone', '098' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'));"
-            ] } },
-            { "listen": "test", "script": { "exec": [
-              "pm.test('201, MEMBER, đăng nhập luôn', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('MEMBER'); });",
-              "pm.collectionVariables.set('newToken', pm.response.json().accessToken);"
-            ] } }
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('newPhone', '098' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201, MEMBER, đăng nhập luôn', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('MEMBER'); });",
+                  "pm.collectionVariables.set('newToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"fullName\": \"Khách Postman\", \"phone\": \"{{newPhone}}\", \"password\": \"matkhau123\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"fullName\": \"Khách Postman\", \"phone\": \"{{newPhone}}\", \"password\": \"matkhau123\" }"
+            },
             "url": "{{baseUrl}}/auth/register"
           }
         },
         {
           "name": "POST /auth/register — SĐT đã có → 409 PHONE_DUPLICATED",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('409 PHONE_DUPLICATED', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('PHONE_DUPLICATED'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('409 PHONE_DUPLICATED', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('PHONE_DUPLICATED'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{ \"fullName\": \"Trùng\", \"phone\": \"{{newPhone}}\", \"password\": \"matkhau123\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"fullName\": \"Trùng\", \"phone\": \"{{newPhone}}\", \"password\": \"matkhau123\" }"
+            },
             "url": "{{baseUrl}}/auth/register"
           }
         },
         {
           "name": "POST /auth/change-password — sai mật khẩu hiện tại → 400 field currentPassword",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('400 VALIDATION_ERROR ở currentPassword (không phải 401)', () => { pm.response.to.have.status(400); const e = pm.response.json().error; pm.expect(e.code).to.eql('VALIDATION_ERROR'); pm.expect(e.details[0].field).to.eql('currentPassword'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR ở currentPassword (không phải 401)', () => { pm.response.to.have.status(400); const e = pm.response.json().error; pm.expect(e.code).to.eql('VALIDATION_ERROR'); pm.expect(e.details[0].field).to.eql('currentPassword'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{newToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"currentPassword\": \"sai\", \"newPassword\": \"matkhaumoi456\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"currentPassword\": \"sai\", \"newPassword\": \"matkhaumoi456\" }"
+            },
             "url": "{{baseUrl}}/auth/change-password"
           }
         },
         {
           "name": "POST /auth/change-password — đúng → phiên mới, token cũ bị thu hồi",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, trả phiên mới', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().accessToken).to.be.a('string'); });",
-            "const oldToken = pm.collectionVariables.get('newToken');",
-            "pm.collectionVariables.set('newToken', pm.response.json().accessToken);",
-            "pm.sendRequest({ url: pm.collectionVariables.get('baseUrl') + '/me', header: { Authorization: 'Bearer ' + oldToken } }, (err, res) => {",
-            "  pm.test('token cũ gọi /me nhận 401', () => pm.expect(res.code).to.eql(401));",
-            "});"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, trả phiên mới', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().accessToken).to.be.a('string'); });",
+                  "const oldToken = pm.collectionVariables.get('newToken');",
+                  "pm.collectionVariables.set('newToken', pm.response.json().accessToken);",
+                  "pm.sendRequest({ url: pm.collectionVariables.get('baseUrl') + '/me', header: { Authorization: 'Bearer ' + oldToken } }, (err, res) => {",
+                  "  pm.test('token cũ gọi /me nhận 401', () => pm.expect(res.code).to.eql(401));",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{newToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"currentPassword\": \"matkhau123\", \"newPassword\": \"matkhaumoi456\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"currentPassword\": \"matkhau123\", \"newPassword\": \"matkhaumoi456\" }"
+            },
             "url": "{{baseUrl}}/auth/change-password"
           }
         },
         {
           "name": "POST /auth/refresh — dùng cookie refresh_token (Postman tự gửi)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, phiên mới', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().accessToken).to.be.a('string'); });"
-          ] } }],
-          "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, phiên mới', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().accessToken).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh"
+          }
         }
       ]
     },
@@ -152,17 +372,43 @@
       "item": [
         {
           "name": "GET /me — hội viên có mã QR",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, có member.qrToken', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().member.qrToken).to.be.a('string'); });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }], "url": "{{baseUrl}}/me" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, có member.qrToken', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().member.qrToken).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          }
         },
         {
           "name": "GET /me — không token → 401 UNAUTHENTICATED",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('401 UNAUTHENTICATED', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'); });"
-          ] } }],
-          "request": { "method": "GET", "url": "{{baseUrl}}/me" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401 UNAUTHENTICATED', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me"
+          }
         }
       ]
     },
@@ -171,128 +417,325 @@
       "item": [
         {
           "name": "GET /packages — lấy gói GYM đang bán",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, dạng {data, meta}', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.keys('data', 'meta'); });",
-            "const gym = pm.response.json().data.find((p) => p.type === 'GYM' && p.status === 'ACTIVE');",
-            "pm.test('có gói GYM đang bán', () => pm.expect(gym).to.be.an('object'));",
-            "pm.collectionVariables.set('packageId', gym.id);",
-            "pm.collectionVariables.set('packagePrice', gym.price);"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }], "url": "{{baseUrl}}/packages?type=GYM" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, dạng {data, meta}', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.keys('data', 'meta'); });",
+                  "const gym = pm.response.json().data.find((p) => p.type === 'GYM' && p.status === 'ACTIVE');",
+                  "pm.test('có gói GYM đang bán', () => pm.expect(gym).to.be.an('object'));",
+                  "pm.collectionVariables.set('packageId', gym.id);",
+                  "pm.collectionVariables.set('packagePrice', gym.price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/packages?type=GYM"
+          }
         },
         {
           "name": "POST /orders/quote — báo giá, BE tính endsOn",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, total = giá gói, có startsOn và endsOn', () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.total).to.eql(Number(pm.collectionVariables.get('packagePrice'))); pm.expect(b.endsOn).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, total = giá gói, có startsOn và endsOn', () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.total).to.eql(Number(pm.collectionVariables.get('packagePrice'))); pm.expect(b.endsOn).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{memberToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"packageId\": \"{{packageId}}\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"packageId\": \"{{packageId}}\" }"
+            },
             "url": "{{baseUrl}}/orders/quote"
           }
         },
         {
           "name": "POST /orders — tạo đơn (chạy lại thì 409 PENDING_ORDER_EXISTS, vẫn lấy orderId)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "const b = pm.response.json();",
-            "pm.test('201 đơn PENDING hoặc 409 PENDING_ORDER_EXISTS kèm orderId', () => {",
-            "  pm.expect([201, 409]).to.include(pm.response.code);",
-            "  if (pm.response.code === 201) pm.expect(b.status).to.eql('PENDING');",
-            "  else pm.expect(b.error.code).to.eql('PENDING_ORDER_EXISTS');",
-            "});",
-            "pm.collectionVariables.set('orderId', pm.response.code === 201 ? b.id : b.error.details.orderId);"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('201 đơn PENDING hoặc 409 PENDING_ORDER_EXISTS kèm orderId', () => {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 201) pm.expect(b.status).to.eql('PENDING');",
+                  "  else pm.expect(b.error.code).to.eql('PENDING_ORDER_EXISTS');",
+                  "});",
+                  "pm.collectionVariables.set('orderId', pm.response.code === 201 ? b.id : b.error.details.orderId);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{memberToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"packageId\": \"{{packageId}}\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"packageId\": \"{{packageId}}\" }"
+            },
             "url": "{{baseUrl}}/orders"
           }
         },
         {
           "name": "POST /orders/{id}/payments — CASH (hội viên chọn trả tại quầy, Q17e)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('201 payment PENDING, amount = total', () => { pm.response.to.have.status(201); const b = pm.response.json(); pm.expect(b.status).to.eql('PENDING'); pm.expect(b.method).to.eql('CASH'); });",
-            "pm.collectionVariables.set('paymentId', pm.response.json().id);"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 payment PENDING, amount = total', () => { pm.response.to.have.status(201); const b = pm.response.json(); pm.expect(b.status).to.eql('PENDING'); pm.expect(b.method).to.eql('CASH'); });",
+                  "pm.collectionVariables.set('paymentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{memberToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"method\": \"CASH\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"method\": \"CASH\" }"
+            },
             "url": "{{baseUrl}}/orders/{{orderId}}/payments"
           }
         },
         {
           "name": "POST /payments/{id}/confirm-cash — hội viên tự xác nhận → 403",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('403 FORBIDDEN', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 FORBIDDEN', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{memberToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"receivedAmount\": {{packagePrice}} }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"receivedAmount\": {{packagePrice}} }"
+            },
             "url": "{{baseUrl}}/payments/{{paymentId}}/confirm-cash"
           }
         },
         {
           "name": "POST /payments/{id}/confirm-cash — sai số tiền → 422 CASH_AMOUNT_MISMATCH",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('422 kèm expectedAmount', () => { pm.response.to.have.status(422); const e = pm.response.json().error; pm.expect(e.code).to.eql('CASH_AMOUNT_MISMATCH'); pm.expect(e.details.expectedAmount).to.eql(Number(pm.collectionVariables.get('packagePrice'))); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('422 kèm expectedAmount', () => { pm.response.to.have.status(422); const e = pm.response.json().error; pm.expect(e.code).to.eql('CASH_AMOUNT_MISMATCH'); pm.expect(e.details.expectedAmount).to.eql(Number(pm.collectionVariables.get('packagePrice'))); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{staffToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"receivedAmount\": 1 }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"receivedAmount\": 1 }"
+            },
             "url": "{{baseUrl}}/payments/{{paymentId}}/confirm-cash"
           }
         },
         {
           "name": "POST /payments/{id}/confirm-cash — Staff nhận đủ tiền",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200 payment SUCCESS', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('SUCCESS'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 payment SUCCESS', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('SUCCESS'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{staffToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"receivedAmount\": {{packagePrice}} }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"receivedAmount\": {{packagePrice}} }"
+            },
             "url": "{{baseUrl}}/payments/{{paymentId}}/confirm-cash"
           }
         },
         {
           "name": "POST /payments/{id}/confirm-cash — bấm lại → vẫn 200, không sinh gói thứ hai",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200 SUCCESS như lần trước', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('SUCCESS'); });"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 SUCCESS như lần trước', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('SUCCESS'); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{staffToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"receivedAmount\": {{packagePrice}} }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"receivedAmount\": {{packagePrice}} }"
+            },
             "url": "{{baseUrl}}/payments/{{paymentId}}/confirm-cash"
           }
         },
         {
           "name": "GET /orders/{id} — đơn PAID, có biên lai BL-YYYYMMDD-NNNN",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "const b = pm.response.json();",
-            "pm.test('200 PAID', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('PAID'); });",
-            "pm.test('có biên lai và gói hội viên', () => { pm.expect(b.receiptNo).to.match(/^BL-\\d{8}-\\d{4}$/); pm.expect(b.subscriptionId).to.be.a('string'); });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }], "url": "{{baseUrl}}/orders/{{orderId}}" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 PAID', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('PAID'); });",
+                  "pm.test('có biên lai và gói hội viên', () => { pm.expect(b.receiptNo).to.match(/^BL-\\d{8}-\\d{4}$/); pm.expect(b.subscriptionId).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          }
         },
         {
           "name": "GET /orders/{id} — hội viên khác xem → 404 (không lộ có tồn tại)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('404 NOT_FOUND', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{newToken}}" }], "url": "{{baseUrl}}/orders/{{orderId}}" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('404 NOT_FOUND', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          }
         },
         {
           "name": "GET /payments — Staff chỉ thấy giao dịch hôm nay (quyết định 19)",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, dạng {data, meta}', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a('number'); });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{staffToken}}" }], "url": "{{baseUrl}}/payments?from=2020-01-01&to=2030-12-31" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, dạng {data, meta}', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().meta.total).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/payments?from=2020-01-01&to=2030-12-31"
+          }
         }
       ]
     },
@@ -301,10 +744,26 @@
       "item": [
         {
           "name": "GET /subscriptions — gói ACTIVE của tôi",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, có ít nhất 1 gói ACTIVE', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.some((s) => s.status === 'ACTIVE')).to.be.true; });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }], "url": "{{baseUrl}}/subscriptions?status=ACTIVE" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, có ít nhất 1 gói ACTIVE', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.some((s) => s.status === 'ACTIVE')).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions?status=ACTIVE"
+          }
         }
       ]
     },
@@ -314,75 +773,1603 @@
       "item": [
         {
           "name": "POST /orders — đơn mới cho khách vừa đăng ký",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('201', () => pm.response.to.have.status(201));",
-            "pm.collectionVariables.set('vnpOrderId', pm.response.json().id);"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('vnpOrderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{newToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"packageId\": \"{{packageId}}\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"packageId\": \"{{packageId}}\" }"
+            },
             "url": "{{baseUrl}}/orders"
           }
         },
         {
           "name": "POST /orders/{id}/payments — VNPAY trả checkoutUrl",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "const b = pm.response.json();",
-            "pm.test('201, có checkoutUrl và merchantRef', () => { pm.response.to.have.status(201); pm.expect(b.checkoutUrl).to.include('vnp_SecureHash='); pm.expect(b.merchantRef).to.be.a('string'); });",
-            "pm.collectionVariables.set('merchantRef', b.merchantRef);",
-            "pm.collectionVariables.set('vnpAmount', String(b.amount * 100));"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('201, có checkoutUrl và merchantRef', () => { pm.response.to.have.status(201); pm.expect(b.checkoutUrl).to.include('vnp_SecureHash='); pm.expect(b.merchantRef).to.be.a('string'); });",
+                  "pm.collectionVariables.set('merchantRef', b.merchantRef);",
+                  "pm.collectionVariables.set('vnpAmount', String(b.amount * 100));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{newToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"method\": \"VNPAY\" }" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"method\": \"VNPAY\" }"
+            },
             "url": "{{baseUrl}}/orders/{{vnpOrderId}}/payments"
           }
         },
         {
           "name": "GET /payments/vnpay/ipn — sai chữ ký → RspCode 97",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200, RspCode 97', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('97'); });"
-          ] } }],
-          "request": { "method": "GET", "url": "{{baseUrl}}/payments/vnpay/ipn?vnp_TxnRef={{merchantRef}}&vnp_Amount={{vnpAmount}}&vnp_ResponseCode=00&vnp_TransactionStatus=00&vnp_TransactionNo=PM{{merchantRef}}&vnp_SecureHash=sai" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, RspCode 97', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('97'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/vnpay/ipn?vnp_TxnRef={{merchantRef}}&vnp_Amount={{vnpAmount}}&vnp_ResponseCode=00&vnp_TransactionStatus=00&vnp_TransactionNo=PM{{merchantRef}}&vnp_SecureHash=sai"
+          }
         },
         {
           "name": "GET /payments/vnpay/ipn — thành công → RspCode 00, gói kích hoạt",
           "event": [
-            { "listen": "prerequest", "script": { "exec": [
-              "const params = { vnp_Amount: pm.collectionVariables.get('vnpAmount'), vnp_ResponseCode: '00', vnp_TransactionNo: 'PM' + pm.collectionVariables.get('merchantRef'), vnp_TransactionStatus: '00', vnp_TxnRef: pm.collectionVariables.get('merchantRef') };",
-              "const query = Object.keys(params).sort().map((k) => k + '=' + encodeURIComponent(params[k]).replace(/%20/g, '+')).join('&');",
-              "const hash = CryptoJS.HmacSHA512(query, pm.collectionVariables.get('vnpHashSecret')).toString(CryptoJS.enc.Hex);",
-              "pm.variables.set('ipnQuery', query + '&vnp_SecureHash=' + hash);"
-            ] } },
-            { "listen": "test", "script": { "exec": [
-              "pm.test('200, RspCode 00', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('00'); });"
-            ] } }
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const params = { vnp_Amount: pm.collectionVariables.get('vnpAmount'), vnp_ResponseCode: '00', vnp_TransactionNo: 'PM' + pm.collectionVariables.get('merchantRef'), vnp_TransactionStatus: '00', vnp_TxnRef: pm.collectionVariables.get('merchantRef') };",
+                  "const query = Object.keys(params).sort().map((k) => k + '=' + encodeURIComponent(params[k]).replace(/%20/g, '+')).join('&');",
+                  "const hash = CryptoJS.HmacSHA512(query, pm.collectionVariables.get('vnpHashSecret')).toString(CryptoJS.enc.Hex);",
+                  "pm.variables.set('ipnQuery', query + '&vnp_SecureHash=' + hash);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, RspCode 00', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('00'); });"
+                ]
+              }
+            }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/payments/vnpay/ipn?{{ipnQuery}}" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/vnpay/ipn?{{ipnQuery}}"
+          }
         },
         {
           "name": "GET /payments/vnpay/ipn — gọi lặp → RspCode 02, không tạo gói lần hai",
           "event": [
-            { "listen": "prerequest", "script": { "exec": [
-              "const params = { vnp_Amount: pm.collectionVariables.get('vnpAmount'), vnp_ResponseCode: '00', vnp_TransactionNo: 'PM' + pm.collectionVariables.get('merchantRef'), vnp_TransactionStatus: '00', vnp_TxnRef: pm.collectionVariables.get('merchantRef') };",
-              "const query = Object.keys(params).sort().map((k) => k + '=' + encodeURIComponent(params[k]).replace(/%20/g, '+')).join('&');",
-              "const hash = CryptoJS.HmacSHA512(query, pm.collectionVariables.get('vnpHashSecret')).toString(CryptoJS.enc.Hex);",
-              "pm.variables.set('ipnQuery', query + '&vnp_SecureHash=' + hash);"
-            ] } },
-            { "listen": "test", "script": { "exec": [
-              "pm.test('200, RspCode 02', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('02'); });"
-            ] } }
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const params = { vnp_Amount: pm.collectionVariables.get('vnpAmount'), vnp_ResponseCode: '00', vnp_TransactionNo: 'PM' + pm.collectionVariables.get('merchantRef'), vnp_TransactionStatus: '00', vnp_TxnRef: pm.collectionVariables.get('merchantRef') };",
+                  "const query = Object.keys(params).sort().map((k) => k + '=' + encodeURIComponent(params[k]).replace(/%20/g, '+')).join('&');",
+                  "const hash = CryptoJS.HmacSHA512(query, pm.collectionVariables.get('vnpHashSecret')).toString(CryptoJS.enc.Hex);",
+                  "pm.variables.set('ipnQuery', query + '&vnp_SecureHash=' + hash);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200, RspCode 02', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().RspCode).to.eql('02'); });"
+                ]
+              }
+            }
           ],
-          "request": { "method": "GET", "url": "{{baseUrl}}/payments/vnpay/ipn?{{ipnQuery}}" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/vnpay/ipn?{{ipnQuery}}"
+          }
         },
         {
           "name": "GET /orders/{id} — FE đọc lại: đơn PAID",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('200 PAID, có biên lai', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('PAID'); pm.expect(pm.response.json().receiptNo).to.be.a('string'); });"
-          ] } }],
-          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{newToken}}" }], "url": "{{baseUrl}}/orders/{{vnpOrderId}}" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 PAID, có biên lai', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('PAID'); pm.expect(pm.response.json().receiptNo).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{newToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{vnpOrderId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Lớp học (UC36, UC37, UC38) — cần npm run seed:demo",
+      "item": [
+        {
+          "name": "POST /auth/login — Admin 0900000001 (lưu adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"0900000001\", \"password\": \"{{seedPassword}}\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/login — hội viên có gói kèm lớp 0910000004 (lưu classMemberToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('classMemberToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"0910000004\", \"password\": \"{{seedPassword}}\" }"
+            }
+          }
+        },
+        {
+          "name": "GET /trainers — lấy id PT Yoga",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().data.find((x) => x.fullName === 'PT Yoga');",
+                  "pm.test('có PT Yoga', () => pm.expect(t).to.be.an('object'));",
+                  "pm.collectionVariables.set('yogaTrainerId', t.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/trainers"
+          }
+        },
+        {
+          "name": "POST /classes — Admin tạo lớp (giờ ngẫu nhiên 6 ngày nữa)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 7 * 3600e3 + 6 * 864e5).toISOString().slice(0, 10);",
+                  "const h = 20 + Math.floor(Math.random() * 3);",
+                  "const m = String(Math.floor(Math.random() * 6) * 10).padStart(2, '0');",
+                  "pm.variables.set('classStart', `${d}T${h}:${m}:00+07:00`);",
+                  "pm.variables.set('classEnd', `${d}T${h}:${m}:00+07:00`.replace(`T${h}:`, `T${h + 1}:`));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 hoặc 409 SCHEDULE_CONFLICT nếu trùng lớp lần chạy trước', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) { pm.test('cancelDeadline = startsAt − 120 phút', () => pm.expect(pm.response.json().cancelBeforeMinutes).to.eql(120)); pm.collectionVariables.set('classId', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Yoga Postman\", \"trainerId\": \"{{yogaTrainerId}}\", \"capacity\": 2, \"startsAt\": \"{{classStart}}\", \"endsAt\": \"{{classEnd}}\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /classes — Staff tạo lớp → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"X\", \"trainerId\": \"{{yogaTrainerId}}\", \"capacity\": 2, \"startsAt\": \"2030-01-01T06:00:00+07:00\", \"endsAt\": \"2030-01-01T07:00:00+07:00\" }"
+            }
+          }
+        },
+        {
+          "name": "GET /classes — khách xem, chỉ lớp SCHEDULED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('không có lớp đã hủy', () => pm.expect(pm.response.json().data.every((x) => x.status === 'SCHEDULED')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/classes"
+          }
+        },
+        {
+          "name": "POST /classes/{id}/enrollments — hội viên có gói kèm lớp → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.test('REGISTERED', () => pm.expect(pm.response.json().status).to.eql('REGISTERED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{classMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        },
+        {
+          "name": "POST /classes/{id}/enrollments — gửi lặp → 200 cùng đăng ký",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{classMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        },
+        {
+          "name": "POST /classes/{id}/enrollments — hội viên không có gói kèm lớp → 422 NO_CLASS_BENEFIT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 NO_CLASS_BENEFIT', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().error.code).to.eql('NO_CLASS_BENEFIT'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        },
+        {
+          "name": "GET /classes/{id} — myEnrollment của người gọi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('có myEnrollment, enrolledCount 1', () => { const b = pm.response.json(); pm.expect(b.myEnrollment).to.be.an('object'); pm.expect(b.enrolledCount).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{classMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}"
+          }
+        },
+        {
+          "name": "GET /classes/{id}/enrollments — Admin xem danh sách đăng ký",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        },
+        {
+          "name": "GET /classes/{id}/enrollments — hội viên → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        },
+        {
+          "name": "DELETE /classes/{id}/enrollments/me — hủy trước hạn → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{classMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments/me"
+          }
+        },
+        {
+          "name": "PATCH /classes/{id} — đổi sức chứa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('capacity 10', () => pm.expect(pm.response.json().capacity).to.eql(10));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"capacity\": 10 }"
+            }
+          }
+        },
+        {
+          "name": "PATCH /classes/{id} — hủy lớp",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('CANCELLED', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CANCELLED\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /classes/{id}/enrollments — lớp đã hủy → 409 CLASS_NOT_OPEN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 CLASS_NOT_OPEN', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('CLASS_NOT_OPEN'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{classMemberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/classes/{{classId}}/enrollments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Bảo lưu gói (UC11) — chạy sau mục 3 (dùng gói vừa mua tiền mặt)",
+      "item": [
+        {
+          "name": "GET /orders/{id} — lấy subscriptionId của đơn mục 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('subscriptionId', pm.response.json().subscriptionId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/freeze — hội viên tự bảo lưu → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/freeze",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"days\": 5, \"reason\": \"Đi công tác\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/freeze — days 31 → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/freeze",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"days\": 31, \"reason\": \"x\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/freeze — Staff bảo lưu 5 ngày → 200 FROZEN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('FROZEN, có freeze', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('FROZEN'); pm.expect(b.freeze.frozenDays).to.eql(5); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/freeze",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"days\": 5, \"reason\": \"Đi công tác\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/freeze — đang bảo lưu → 409 SUBSCRIPTION_NOT_ACTIVE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUBSCRIPTION_NOT_ACTIVE', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('SUBSCRIPTION_NOT_ACTIVE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/freeze",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"days\": 3, \"reason\": \"x\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/unfreeze — mở lại, cộng ngày thực tế → 200 ACTIVE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('ACTIVE, frozenDays thực tế 1', () => { const b = pm.response.json(); pm.expect(b.status).to.eql('ACTIVE'); pm.expect(b.freeze.frozenDays).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/unfreeze"
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/unfreeze — không đang bảo lưu → 409 SUBSCRIPTION_NOT_FROZEN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 SUBSCRIPTION_NOT_FROZEN', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('SUBSCRIPTION_NOT_FROZEN'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/unfreeze"
+          }
+        },
+        {
+          "name": "POST /subscriptions/{id}/freeze — bảo lưu lần 2 → 409 FREEZE_LIMIT_REACHED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 FREEZE_LIMIT_REACHED', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('FREEZE_LIMIT_REACHED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}/freeze",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"days\": 5, \"reason\": \"Lần 2\" }"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Theo dõi tập (UC29, UC30) — cần npm run seed:demo (PT 0900000021 phụ trách 0910000001)",
+      "item": [
+        {
+          "name": "POST /auth/login — PT 0900000021 (lưu ptToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('ptToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"0900000021\", \"password\": \"{{seedPassword}}\" }"
+            }
+          }
+        },
+        {
+          "name": "GET /me — lấy members.id của hội viên 0910000001",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('anMemberId', pm.response.json().member.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          }
+        },
+        {
+          "name": "POST /members/{id}/training-plans — PT lập kế hoạch → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.test('progressPercent 0', () => pm.expect(pm.response.json().progressPercent).to.eql(0));",
+                  "pm.collectionVariables.set('planId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ptToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-plans",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n \"title\": \"Giảm 5kg trong 8 tuần\",\n \"exercises\": [\n  {\n   \"name\": \"Squat\",\n   \"sets\": 4,\n   \"reps\": 10,\n   \"weightKg\": 50\n  },\n  {\n   \"name\": \"Chạy bộ\",\n   \"durationMinutes\": 20,\n   \"note\": \"Nhịp tim 130–150\"\n  }\n ]\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /members/{id}/training-plans — Admin lập → 403 (Q20h)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-plans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"X\", \"exercises\": [] }"
+            }
+          }
+        },
+        {
+          "name": "PATCH /training-plans/{id} — cập nhật tiến độ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('40%', () => pm.expect(pm.response.json().progressPercent).to.eql(40));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ptToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/training-plans/{{planId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"progressPercent\": 40 }"
+            }
+          }
+        },
+        {
+          "name": "POST /members/{id}/training-notes — ghi chú kèm tiến độ → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ptToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-notes",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"content\": \"Đầu gối trái hơi đau, giảm tạ squat.\", \"planId\": \"{{planId}}\", \"progressPercent\": 45 }"
+            }
+          }
+        },
+        {
+          "name": "GET /members/{id}/training-plans — hội viên xem kế hoạch của mình",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-plans"
+          }
+        },
+        {
+          "name": "GET /members/{id}/training-notes — Admin xem ghi chú",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-notes"
+          }
+        },
+        {
+          "name": "GET /members/{id}/training-notes — Staff → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{anMemberId}}/training-notes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Báo cáo (UC39, UC40, UC41) — chỉ Admin",
+      "item": [
+        {
+          "name": "GET /reports/overview — tháng hiện tại",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('có totalMembers, popularPackages', () => { const b = pm.response.json(); pm.expect(b.totalMembers).to.be.a('number'); pm.expect(b.popularPackages).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/overview"
+          }
+        },
+        {
+          "name": "GET /reports/revenue — theo tháng",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/revenue?groupBy=MONTH"
+          }
+        },
+        {
+          "name": "GET /reports/expiring-subscriptions — 30 ngày tới",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/expiring-subscriptions?days=30"
+          }
+        },
+        {
+          "name": "GET /reports/export — xuất Excel doanh thu (Send and Download để lưu file)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('file xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/export?report=revenue"
+          }
+        },
+        {
+          "name": "GET /reports/overview — Staff → 403 (quyết định 19)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/overview"
+          }
+        },
+        {
+          "name": "GET /reports/overview — from sau to → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reports/overview?from=2026-11-30&to=2026-11-01"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Quên mật khẩu, đặt lại tại quầy (UC04, Q15) — chạy sau mục 1 (khách mới)",
+      "item": [
+        {
+          "name": "POST /auth/forgot-password — SĐT không tồn tại vẫn 202",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('ghostPhone', '097' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"{{ghostPhone}}\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password — khách không có email vẫn 202 (Q17a)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"{{newPhone}}\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/reset-password — token sai → 400 TOKEN_EXPIRED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 TOKEN_EXPIRED', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('TOKEN_EXPIRED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"sai\", \"newPassword\": \"matkhaumoi456\" }"
+            }
+          }
+        },
+        {
+          "name": "GET /members?q= — Staff tìm khách mới",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('newMemberId', pm.response.json().data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members?q={{newPhone}}"
+          }
+        },
+        {
+          "name": "POST /members/{id}/reset-password — hội viên tự gọi → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{newMemberId}}/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"newPassword\": \"matkhauquay1\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /members/{id}/reset-password — khách tự gõ mật khẩu ở máy quầy → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/members/{{newMemberId}}/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"newPassword\": \"matkhauquay1\" }"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/login — khách đăng nhập bằng mật khẩu mới",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"phone\": \"{{newPhone}}\", \"password\": \"matkhauquay1\" }"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Thông báo chủ động (UC43)",
+      "item": [
+        {
+          "name": "POST /notifications/broadcast — Admin gửi cho MEMBER → 202",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202', () => pm.response.to.have.status(202));",
+                  "pm.test('có recipientCount', () => pm.expect(pm.response.json().recipientCount).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/broadcast",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"Nghỉ lễ\", \"body\": \"Phòng tập đóng cửa ngày 20/11.\", \"roles\": [\"MEMBER\"] }"
+            }
+          }
+        },
+        {
+          "name": "POST /notifications/broadcast — Staff → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/broadcast",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"X\", \"body\": \"Y\", \"roles\": [\"MEMBER\"] }"
+            }
+          }
+        },
+        {
+          "name": "POST /notifications/broadcast — roles rỗng → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/broadcast",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"title\": \"X\", \"body\": \"Y\", \"roles\": [] }"
+            }
+          }
+        },
+        {
+          "name": "GET /notifications — hội viên thấy thông báo BROADCAST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('có BROADCAST', () => pm.expect(pm.response.json().data.some((n) => n.type === 'BROADCAST')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications"
+          }
         }
       ]
     },
@@ -391,10 +2378,26 @@
       "item": [
         {
           "name": "POST /auth/logout — xóa cookie, 204",
-          "event": [{ "listen": "test", "script": { "exec": [
-            "pm.test('204', () => pm.response.to.have.status(204));"
-          ] } }],
-          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{memberToken}}" }], "url": "{{baseUrl}}/auth/logout" }
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{memberToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout"
+          }
         }
       ]
     }

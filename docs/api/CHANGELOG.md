@@ -4,6 +4,22 @@
 - **Ai đọc:** Sơn, Bằng (FE), Hồng Anh (BE), Huy Trường (test).
 - Ký hiệu: **Thêm** · **Đổi** (có thể làm hỏng code đang dùng) · **Bỏ**.
 
+## 0.2.3 — 28/11/2026
+
+Backend đủ 76/76 API (nhánh `trienw8-be-con-lai`). Không thêm endpoint, không thêm mã lỗi, không đổi field trả về.
+
+**Đổi**
+- `PATCH /users/{id}/role`: `role` nhận thêm `MEMBER` để BE trả `422 ROLE_CHANGE_NOT_ALLOWED` đúng mô tả (trước đây schema
+  chặn bằng `400`). FE không cần đổi: màn Admin không gửi MEMBER (Q27l).
+
+**Đổi (mô tả, không đổi hợp đồng)**
+- `Notification.type`: liệt kê đủ các loại BE đang tạo (Q27i): thêm `APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`,
+  `APPOINTMENT_REMINDER`, `APPOINTMENT_CONFIRM_REMINDER`, `CLASS_CANCELLED`, `SUBSCRIPTION_FROZEN`,
+  `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_EXPIRING`, `BROADCAST`.
+
+**FE cần làm:** chạy lại `npm run gen:api`; thêm biểu tượng chuông cho các loại thông báo mới (loại lạ dùng biểu tượng
+mặc định). Các API lớp học, bảo lưu, theo dõi tập, báo cáo, quên mật khẩu, broadcast đã chạy thật, bỏ mock được.
+
 ## 0.2.2 — 07/11/2026
 
 Bỏ mọi ghi chú "Chưa chốt" theo câu trả lời Q16, Q17, Q20 (05/11, `docs/handoff/OPEN_QUESTIONS.md`).
