@@ -107,7 +107,7 @@ export class SubscriptionFreezeService {
 
   /**
    * Số ngày thực tế = từ ngày bắt đầu bảo lưu tới hôm nay, tính cả hai đầu, không quá số ngày đã đăng ký.
-   * Mở lại ngay trong ngày bắt đầu vẫn tính 1 ngày (cột frozen_days chỉ nhận 1–30). Lưu lại số ngày thực tế.
+   * Mở lại ngay trong ngày bắt đầu vẫn tính 1 ngày (cột freeze_days chỉ nhận 1–30). Lưu lại số ngày thực tế.
    */
   private async reopen(tx: Tx, sub: Subscription, today: string, actorId: string | null): Promise<void> {
     const frozenFrom = toDateOnly(sub.frozenFrom ?? new Date(today));

@@ -131,14 +131,14 @@ model User {
   // null khi hồ sơ tạo tại quầy chưa kích hoạt
   passwordHash String?    @map("password_hash")
   fullName     String     @map("full_name")
-  dob          DateTime?  @db.Date
+  dob          DateTime?  @map("date_of_birth") @db.Date
   avatarUrl    String?    @map("avatar_url")
   role         Role
   status       UserStatus @default(ACTIVE)
   // chỉ dùng cho STAFF
   shift        String?
   tokenVersion Int        @default(0) @map("token_version")
-  failedLogins Int        @default(0) @map("failed_logins")
+  failedLogins Int        @default(0) @map("failed_login_count")
   lockedUntil  DateTime?  @map("locked_until") @db.Timestamptz(6)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -257,7 +257,7 @@ model Order {
   memberId               String       @map("member_id") @db.Uuid
   packageId              String       @map("package_id") @db.Uuid
   // gói (subscription) được gia hạn, null nếu mua mới
-  renewalOf              String?      @map("renewal_of") @db.Uuid
+  renewalOf              String?      @map("renewal_of_subscription_id") @db.Uuid
   // Ảnh chụp gói tại lúc mua: sửa gói sau này không đổi đơn cũ
   priceSnapshot          Int          @map("price_snapshot")
   durationValueSnapshot  Int          @map("duration_value_snapshot")
@@ -269,9 +269,9 @@ model Order {
   total                  Int
   status                 OrderStatus  @default(PENDING)
   expiresAt              DateTime     @map("expires_at") @db.Timestamptz(6)
-  receiptNo              String?      @unique @map("receipt_no")
+  receiptNo              String?      @unique @map("receipt_number")
   paidAt                 DateTime?    @map("paid_at") @db.Timestamptz(6)
-  createdBy              String       @map("created_by") @db.Uuid
+  createdBy              String       @map("created_by_user_id") @db.Uuid
   // Q16: ERD v3 chưa có, cần để sắp xếp đơn mới nhất trước
   createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -297,11 +297,11 @@ model Payment {
   method         PaymentMethod
   amount         Int
   status         PaymentStatus @default(PENDING)
-  merchantRef    String        @unique @map("merchant_ref")
+  merchantRef    String        @unique @map("merchant_reference")
   // unique khi khác null (PostgreSQL cho nhiều NULL)
-  gatewayTxnId   String?       @unique @map("gateway_txn_id")
+  gatewayTxnId   String?       @unique @map("gateway_transaction_id")
   gatewayPayload Json?         @map("gateway_payload") @db.JsonB
-  confirmedBy    String?       @map("confirmed_by") @db.Uuid
+  confirmedBy    String?       @map("confirmed_by_user_id") @db.Uuid
   paidAt         DateTime?     @map("paid_at") @db.Timestamptz(6)
   // Q16: ERD v3 chưa có
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -331,8 +331,8 @@ model Subscription {
   // tính cả ngày đó
   endsOn         DateTime           @map("ends_on") @db.Date
   status         SubscriptionStatus @default(ACTIVE)
-  frozenFrom     DateTime?          @map("frozen_from") @db.Date
-  frozenDays     Int?               @map("frozen_days")
+  frozenFrom     DateTime?          @map("freeze_starts_on") @db.Date
+  frozenDays     Int?               @map("freeze_days")
   freezeReason   String?            @map("freeze_reason")
 
   member        Member        @relation(fields: [memberId], references: [id])
@@ -357,7 +357,7 @@ model CheckIn {
   checkedOutAt   DateTime?     @map("checked_out_at") @db.Timestamptz(6)
   checkoutType   CheckoutType? @map("checkout_type")
   // Staff xác nhận lượt vào
-  checkedInBy    String        @map("checked_in_by") @db.Uuid
+  checkedInBy    String        @map("checked_in_by_user_id") @db.Uuid
 
   member       Member       @relation(fields: [memberId], references: [id])
   subscription Subscription @relation(fields: [subscriptionId], references: [id])
@@ -381,7 +381,7 @@ model Appointment {
   version        Int               @default(0)
   startsAt       DateTime          @map("starts_at") @db.Timestamptz(6)
   endsAt         DateTime          @map("ends_at") @db.Timestamptz(6)
-  completedBy    String?           @map("completed_by") @db.Uuid
+  completedBy    String?           @map("completed_by_user_id") @db.Uuid
   completedAt    DateTime?         @map("completed_at") @db.Timestamptz(6)
   note           String?
 
@@ -403,7 +403,7 @@ model AppointmentProposal {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   appointmentId String         @map("appointment_id") @db.Uuid
   kind          ProposalKind
-  proposedBy    String         @map("proposed_by") @db.Uuid
+  proposedBy    String         @map("proposed_by_user_id") @db.Uuid
   // vai trò người đề xuất lúc đề xuất (Staff có thể đề xuất hộ hội viên)
   proposedRole  Role           @map("proposed_role")
   // null với CANCEL
@@ -447,7 +447,7 @@ model TrainingNote {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   memberId        String   @map("member_id") @db.Uuid
   trainerId       String   @map("trainer_id") @db.Uuid
-  planId          String?  @map("plan_id") @db.Uuid
+  planId          String?  @map("training_plan_id") @db.Uuid
   content         String
   progressPercent Int?     @map("progress_percent")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -525,13 +525,13 @@ model Notification {
 
 model AuditLog {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  actorId    String   @map("actor_id") @db.Uuid
+  actorId    String   @map("actor_user_id") @db.Uuid
   // PACKAGE_UPDATE, SUBSCRIPTION_FREEZE, CASH_CONFIRM, USER_LOCK, USER_ROLE_CHANGE, ...
   action     String
   targetType String   @map("target_type")
   targetId   String   @map("target_id") @db.Uuid
-  before     Json?    @db.JsonB
-  after      Json?    @db.JsonB
+  before     Json?    @map("data_before") @db.JsonB
+  after      Json?    @map("data_after") @db.JsonB
   reason     String?
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 

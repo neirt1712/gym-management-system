@@ -194,7 +194,7 @@ export class PaymentsService {
           : this.recordIpnFailure(tx, payment.id, payment.orderId, params),
       );
     } catch (e) {
-      // Trùng gateway_txn_id: VNPay gọi lặp, giao dịch đã được xử lý
+      // Trùng gateway_transaction_id: VNPay gọi lặp, giao dịch đã được xử lý
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return IPN.duplicate;
       this.logger.error('Lỗi xử lý IPN VNPay', e instanceof Error ? e.stack : String(e));
       return IPN.failure;

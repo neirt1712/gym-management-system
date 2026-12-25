@@ -12,7 +12,7 @@ type Confirmation = {
 
 /** Biên lai dạng BL-YYYYMMDD-NNNN. Khóa theo giao dịch để hai thanh toán cùng lúc không trùng số. */
 const nextReceiptNo = async (tx: Prisma.TransactionClient, paidAt: Date): Promise<string> => {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('orders.receipt_no'))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('orders.receipt_number'))`;
   const prefix = `BL-${todayVn(paidAt).replace(/-/g, '')}-`;
   const last = await tx.order.findFirst({
     where: { receiptNo: { startsWith: prefix } },
