@@ -2,9 +2,10 @@
 
 - **Người viết:** Sơn (FE Lead), cùng Claude, ngày 17/12/2026.
 - **Dữ liệu:** backend chạy theo `INSTALL.md`, đã chạy `npm run seed` và `npm run seed:demo` (dữ liệu tả ở đầu `backend/prisma/seed-demo.ts`). Mật khẩu mọi tài khoản là `SEED_DEFAULT_PASSWORD` trong `backend/.env`.
-- **Trước buổi demo:** chạy lại `seed:demo` (hoặc script đặt lại dữ liệu demo của Triển) để dữ liệu về đúng trạng thái dưới đây. Frontend đặt `VITE_AUTH_MODE=http`. Mở sẵn MailHog `http://localhost:8025`.
+- **Máy khác chạy demo:** cài Node.js 20+ và Docker Desktop (hoặc PostgreSQL 16), clone repo, bấm đúp `chay-demo.bat` ở thư mục gốc. Script tự tạo `backend/.env`, tạo bảng, nạp dữ liệu, bật backend và frontend rồi mở trình duyệt.
+- **Trước buổi demo:** dùng script đặt lại dữ liệu demo của Triển (`backend/scripts/reset-demo-db.ps1`, cần Docker) để dữ liệu về đúng trạng thái dưới đây. Chạy `seed:demo` lần hai trên DB đã dùng sẽ báo lỗi trùng khóa ở `check_ins`. Frontend đặt `VITE_AUTH_MODE=http`. Mở sẵn MailHog `http://localhost:8025`.
 - **Thời lượng:** khoảng 15 phút, 5 phần. Mỗi phần một người điều khiển, một cửa sổ trình duyệt riêng (hoặc cửa sổ ẩn danh) để giữ phiên của từng vai trò.
-- Đây là kịch bản dự kiến, **chưa đi thử hết trên backend thật**. Huy Trường hoặc Triển chạy thử một lượt trước, sửa bước nào lệch với dữ liệu.
+- **Đã chạy thử tự động trên backend thật ngày 25/12/2026** (Playwright, 28 bước): cả 5 phần chạy được. Các bước dưới đây đã sửa theo kết quả chạy thử. Chưa thử: VNPay, quét QR bằng camera, email quên mật khẩu.
 
 ## Tài khoản dùng trong demo
 
@@ -14,11 +15,11 @@
 | Quầy | `0900000011` | |
 | PT | `0900000021` | Khung giờ rảnh 18:00–21:00, 4 tuần tới; kế hoạch tập và 2 ghi chú cho hội viên `0910000001` |
 | PT Yoga | `0900000023` | 3 lớp sắp tới, 1 lớp đã hủy |
-| Hội viên An | `0910000001` | Gói Gym + PT 12 buổi; 3 lịch PT (1 đã tập, 1 đã chốt, 1 chờ PT trả lời) |
-| Hội viên Bình | `0910000002` | Đang trong phòng (chưa check-out) |
-| Hội viên Chi | `0910000003` | Gói Gym còn 5 ngày |
-| Hội viên Dung | `0910000004` | Gói 12 tháng kèm lớp, đã đăng ký 2 lớp |
-| Hội viên Em | `0910000005` | Gói đang bảo lưu 10 ngày |
+| Hội viên Trần Thị Bình (gọi tắt An trong kịch bản) | `0910000001` | Gói Gym + PT 12 buổi; 3 lịch PT (1 đã tập, 1 đã chốt, 1 chờ PT trả lời) |
+| Hội viên Lê Minh Chi | `0910000002` | Đang trong phòng (chưa check-out) |
+| Hội viên Phạm Thu Dũng | `0910000003` | Gói Gym còn 5 ngày |
+| Hội viên Hoàng Đức Giang (gọi tắt Dung) | `0910000004` | Gói 12 tháng kèm lớp, đã đăng ký 2 lớp |
+| Hội viên Vũ Ngọc Hà | `0910000005` | Gói đang bảo lưu 10 ngày |
 
 ## Phần 1. Khách và mua gói (UC01, UC07, UC09, UC12–UC14), khoảng 4 phút
 
@@ -33,7 +34,7 @@
 
 1. **Check-in** bằng SĐT `0910000003`: check-in thành công, kèm cảnh báo gói sắp hết hạn. (Máy có camera) bấm **Quét bằng camera**, đưa mã QR của hội viên lên.
 2. Check-in `0910000002`: bị chặn vì đang trong phòng → **Check-out** rồi check-in lại.
-3. **Hội viên** → tìm `0910000001` → chi tiết: gói Gym đang hiệu lực → **Bảo lưu** 7 ngày: bị chặn vì gói PT còn lịch sắp tới (thông báo đếm số lịch vướng). Thử bảo lưu gói Gym của một hội viên khác không có lịch PT để thấy thành công.
+3. **Hội viên** → tìm `0910000001` → chi tiết: bấm **Bảo lưu** ở gói **PT 12 buổi**, 7 ngày: bị chặn vì gói này còn lịch PT sắp tới (thông báo đếm số lịch vướng). Bảo lưu chỉ xét lịch của chính gói đó, nên bảo lưu gói Gym của An sẽ thành công; nếu lỡ bảo lưu thì bấm **Mở lại gói** để trả dữ liệu về như cũ.
 4. Tìm `0910000005` → gói đang bảo lưu → **Mở lại gói** (xác nhận).
 5. **Thêm hội viên** tại quầy (không email) → trong chi tiết bấm **Kích hoạt tài khoản**, khách tự gõ mật khẩu → đăng nhập được bằng tài khoản đó.
 6. Trong chi tiết hội viên: **Sửa hồ sơ** (đổi SĐT), xem **Lịch sử ra vào** và **Lịch PT sắp tới**; bấm **Đặt lịch PT hộ** cho An.
@@ -45,13 +46,13 @@
 2. PT (`0900000021`) → **Lịch tập** → mở lịch vừa đặt → **Đề xuất giờ khác** (nút hiện theo `allowedActions`).
 3. Hội viên → đồng ý đề xuất → lịch thành **Đã chốt**. Chuông thông báo của hai bên có tin mới (biểu tượng theo loại).
 4. (Tùy chọn) mở cùng một lịch ở hai cửa sổ, bấm ở cửa sổ cũ sau khi cửa sổ kia đã đổi lịch: màn báo lịch đã thay đổi và tự tải lại (`STALE_VERSION`).
-5. PT → **Hội viên phụ trách** → An: thấy "Còn x/12 buổi" → mở kế hoạch tập → **Ghi chú**, chọn kế hoạch, nhập tiến độ 40% → tiến độ kế hoạch cập nhật.
+5. PT → **Hội viên phụ trách**: dòng của An ghi "Còn x/12 buổi" → **Xem kế hoạch** → **Ghi chú**, chọn kế hoạch, nhập tiến độ 40% → tiến độ kế hoạch cập nhật.
 6. Hội viên An → **Kế hoạch tập**: thấy kế hoạch và ghi chú vừa thêm, không có nút sửa.
 
 ## Phần 4. Lớp học (UC36–UC38), khoảng 2 phút
 
 1. Admin → **Lớp học** → **Tạo lớp** (chọn PT Yoga, sức chứa 2, hạn hủy 120 phút).
-2. Hội viên Dung (`0910000004`) → **Lớp học**: đăng ký lớp vừa tạo; lớp "Yoga phục hồi" hiện "Lớp đã đủ chỗ". Sang **Lớp của tôi**, hủy đăng ký một lớp còn trong hạn.
+2. Hội viên Dung (`0910000004`) → **Lớp học**: đăng ký lớp vừa tạo; lớp "Yoga phục hồi" ghi "Còn 0/1 chỗ" (Dung đã chiếm chỗ đó; hội viên khác sẽ thấy nút "Lớp đã đủ chỗ" bị khóa). Sang **Lớp của tôi**, hủy đăng ký một lớp còn trong hạn.
 3. Hội viên An (gói không kèm lớp) đăng ký: bị chặn, báo gói không có quyền lớp học.
 4. Admin → **Xem đăng ký** của lớp → thấy Dung. Quầy (**Lớp học**) và PT Yoga (**Lớp dạy**) cũng xem được, không có nút sửa. Admin **Hủy lớp** → Dung nhận thông báo lớp bị hủy.
 
