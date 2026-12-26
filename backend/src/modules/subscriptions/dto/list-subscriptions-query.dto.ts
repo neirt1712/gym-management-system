@@ -3,7 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsArray, IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { BUSINESS } from '../../../config/business.config';
 
-/** Query của GET /subscriptions. Lọc nhiều trạng thái: `status=ACTIVE&status=FROZEN`. */
+/** Query của GET /subscriptions. Lọc nhiều trạng thái: `status=ACTIVE&status=EXPIRED`. */
 export class ListSubscriptionsQueryDto {
   @IsOptional()
   @Type(() => Number)

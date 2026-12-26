@@ -1,11 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type AppointmentStatus } from '@prisma/client';
 import { AppError } from '../../common/errors/app-error';
-import { pageMeta } from '../../common/notify';
 import { addDays, todayVn, vnDayEnd, vnDayStart } from '../../common/time/vn-date';
 import { PrismaService } from '../../prisma/prisma.service';
-import { SUBSCRIPTION_INCLUDE, toSubscriptionResponse } from '../subscriptions/subscription.response';
-import type { DateRangeQueryDto, ExpiringQueryDto, GroupBy, RevenueQueryDto } from './dto/report.dto';
+import type { DateRangeQueryDto, GroupBy, RevenueQueryDto } from './dto/report.dto';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 /** Số ngày "sắp hết hạn" trong tổng quan (openapi ReportOverview.expiringSoon, quyết định 17). */
@@ -149,42 +146,6 @@ export class ReportsService {
         amount: Number(r.amount),
         paymentCount: Number(r.payment_count),
       })),
-    };
-  }
-
-  /** Gói ACTIVE có endsOn trong `days` ngày tới (tính cả hôm nay), hết hạn sớm nhất trước. */
-  async expiring(query: ExpiringQueryDto) {
-    const today = todayVn();
-    const where: Prisma.SubscriptionWhereInput = {
-      status: 'ACTIVE',
-      endsOn: { gte: new Date(today), lte: new Date(addDays(today, query.days - 1)) },
-    };
-    const { page, pageSize } = query;
-    const [total, subs] = await this.prisma.$transaction([
-      this.prisma.subscription.count({ where }),
-      this.prisma.subscription.findMany({
-        where,
-        include: SUBSCRIPTION_INCLUDE,
-        orderBy: [{ endsOn: 'asc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-    ]);
-
-    const counts = await this.prisma.appointment.groupBy({
-      by: ['subscriptionId', 'status'],
-      where: { subscriptionId: { in: subs.map((s) => s.id) } },
-      _count: { _all: true },
-    });
-    const bySub = new Map<string, Partial<Record<AppointmentStatus, number>>>();
-    for (const row of counts) {
-      const entry = bySub.get(row.subscriptionId) ?? {};
-      entry[row.status] = row._count._all;
-      bySub.set(row.subscriptionId, entry);
-    }
-    return {
-      data: subs.map((s) => toSubscriptionResponse(s, bySub.get(s.id) ?? {})),
-      meta: pageMeta(page, pageSize, total),
     };
   }
 }

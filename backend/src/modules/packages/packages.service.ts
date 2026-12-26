@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type PackageType } from '@prisma/client';
 import { isUUID } from 'class-validator';
-import { AuditService } from '../../common/audit/audit.service';
 import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/http/request-context';
 import type { FieldError } from '../../common/http/validation';
@@ -36,10 +35,7 @@ const checkSessions = (
 
 @Injectable()
 export class PackagesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** UC07. Khách, hội viên chỉ thấy gói ACTIVE; Admin thấy mọi trạng thái và lọc được theo status. */
   async list(query: ListPackagesQueryDto, user?: AuthUser) {
@@ -86,8 +82,8 @@ export class PackagesService {
     return toPackageResponse(pkg);
   }
 
-  /** UC08. Gói mới luôn ACTIVE; ghi audit. */
-  async create(dto: CreatePackageDto, user: AuthUser): Promise<PackageResponse> {
+  /** UC05. Gói mới luôn ACTIVE. */
+  async create(dto: CreatePackageDto): Promise<PackageResponse> {
     checkSessions(dto.type, dto.totalSessions, dto.sessionMinutes);
 
     return this.prisma.$transaction(async (tx) => {
@@ -101,27 +97,18 @@ export class PackagesService {
           durationUnit: dto.durationUnit,
           totalSessions: dto.totalSessions ?? null,
           sessionMinutes: dto.sessionMinutes ?? null,
-          includesClass: dto.includesClass,
           benefits: dto.benefits ?? [],
         },
       });
-      const after = toPackageResponse(pkg);
-      await this.audit.log(tx, {
-        actorId: user.id,
-        action: 'PACKAGE_CREATE',
-        targetType: 'package',
-        targetId: pkg.id,
-        after,
-      });
-      return after;
+      return toPackageResponse(pkg);
     });
   }
 
   /**
-   * UC08. Chỉ đổi field được gửi; không đổi được type. Ghi audit trước/sau.
+   * UC08. Chỉ đổi field được gửi; không đổi được type.
    * Đơn và gói hội viên đã có không đổi vì đã chụp điều khoản lúc mua (domain.md).
    */
-  async update(id: string, dto: UpdatePackageDto, user: AuthUser): Promise<PackageResponse> {
+  async update(id: string, dto: UpdatePackageDto): Promise<PackageResponse> {
     // DTO có sẵn mọi field (giá trị undefined), nên đếm field được gửi chứ không đếm key
     if (Object.values(dto).every((v) => v === undefined)) {
       throw new AppError('VALIDATION_ERROR', [{ field: 'body', messages: ['Cần ít nhất một field'] }]);
@@ -129,7 +116,7 @@ export class PackagesService {
     if (!isUUID(id)) throw new AppError('NOT_FOUND');
 
     return this.prisma.$transaction(async (tx) => {
-      // Khóa dòng để giá trị "trước" trong audit đúng khi hai Admin sửa cùng lúc
+      // Khóa dòng để hai Admin sửa cùng lúc không ghi đè lẫn nhau
       await tx.$queryRaw`SELECT id FROM packages WHERE id = ${id}::uuid FOR UPDATE`;
       const existing = await tx.package.findUnique({ where: { id } });
       assertFound(existing);
@@ -141,17 +128,7 @@ export class PackagesService {
       );
 
       const pkg = await tx.package.update({ where: { id }, data: dto });
-      const before = toPackageResponse(existing);
-      const after = toPackageResponse(pkg);
-      await this.audit.log(tx, {
-        actorId: user.id,
-        action: 'PACKAGE_UPDATE',
-        targetType: 'package',
-        targetId: id,
-        before,
-        after,
-      });
-      return after;
+      return toPackageResponse(pkg);
     });
   }
 }

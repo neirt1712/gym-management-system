@@ -30,7 +30,6 @@ const gymBody = {
   price: 800000,
   durationValue: 3,
   durationUnit: 'MONTH',
-  includesClass: false,
   benefits: ['Tủ đồ'],
 };
 
@@ -42,7 +41,6 @@ const ptBody = {
   durationUnit: 'MONTH',
   totalSessions: 12,
   sessionMinutes: 60,
-  includesClass: true,
 };
 
 describe('Gói tập (e2e)', () => {
@@ -66,8 +64,7 @@ describe('Gói tập (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    // TRUNCATE không chạy trigger chặn DELETE của audit_logs, nên xóa sạch được DB test
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     // JwtAuthGuard kiểm token_version trong DB nên mọi người dùng trong test phải có thật
     await prisma.user.createMany({
       data: [
@@ -95,7 +92,6 @@ describe('Gói tập (e2e)', () => {
           price: 800000,
           durationValue: 3,
           durationUnit: 'MONTH',
-          includesClass: true,
         },
         {
           name: 'PT 12 buổi',
@@ -137,7 +133,6 @@ describe('Gói tập (e2e)', () => {
         durationUnit: 'MONTH',
         totalSessions: null,
         sessionMinutes: null,
-        includesClass: false,
         benefits: [],
         status: 'ACTIVE',
       });
@@ -231,15 +226,6 @@ describe('Gói tập (e2e)', () => {
         .send(ptBody)
         .expect(201);
       expect(res.body).toMatchObject({ ...ptBody, status: 'ACTIVE', description: null, benefits: [] });
-
-      const log = await prisma.auditLog.findFirstOrThrow({ where: { targetId: res.body.id } });
-      expect(log).toMatchObject({
-        actorId: ADMIN_ID,
-        action: 'PACKAGE_CREATE',
-        targetType: 'package',
-        before: null,
-      });
-      expect(log.after).toMatchObject({ price: 3600000, totalSessions: 12 });
     });
 
     it('không phải Admin thì FORBIDDEN, chưa đăng nhập thì UNAUTHENTICATED', async () => {
@@ -281,12 +267,6 @@ describe('Gói tập (e2e)', () => {
         .send({ price: 350000, status: 'INACTIVE' })
         .expect(200);
       expect(res.body).toMatchObject({ id: pkg.id, price: 350000, status: 'INACTIVE', name: 'Gym 1 tháng' });
-
-      const log = await prisma.auditLog.findFirstOrThrow({
-        where: { targetId: pkg.id, action: 'PACKAGE_UPDATE' },
-      });
-      expect(log.before).toMatchObject({ price: 300000, status: 'ACTIVE' });
-      expect(log.after).toMatchObject({ price: 350000, status: 'INACTIVE' });
     });
 
     it('gửi type hoặc body rỗng thì VALIDATION_ERROR', async () => {

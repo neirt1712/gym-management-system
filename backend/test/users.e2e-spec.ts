@@ -54,8 +54,7 @@ describe('Tài khoản (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    // TRUNCATE không chạy trigger chặn DELETE của audit_logs, nên xóa sạch được DB test
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         {
@@ -98,24 +97,13 @@ describe('Tài khoản (e2e)', () => {
       ],
     });
     await prisma.member.create({
-      data: { userId: ID.memberUser, memberCode: 'HV000001', qrToken: 'qr-an' },
+      data: { userId: ID.memberUser, memberCode: 'HV000001' },
     });
     await prisma.trainer.createMany({
       data: [
         { id: ID.ptBusy, userId: ID.ptBusyUser, specialties: ['Yoga'] },
         { id: ID.ptFree, userId: ID.ptFreeUser },
       ],
-    });
-    // PT bận có một lớp trong tương lai: không đổi được vai trò
-    const start = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    await prisma.class.create({
-      data: {
-        name: 'Yoga sáng',
-        trainerId: ID.ptBusy,
-        capacity: 10,
-        startsAt: start,
-        endsAt: new Date(start.getTime() + 60 * 60 * 1000),
-      },
     });
   });
 
@@ -141,7 +129,6 @@ describe('Tài khoản (e2e)', () => {
         phone: '0900000021',
         email: null,
         dob: null,
-        avatarUrl: null,
         role: 'TRAINER',
         status: 'ACTIVE',
         shift: null,
@@ -332,7 +319,7 @@ describe('Tài khoản (e2e)', () => {
   });
 
   describe('UC34 PATCH /users/{id}/status', () => {
-    it('khóa: tăng token_version, ghi audit USER_LOCK; mở lại: USER_UNLOCK', async () => {
+    it('khóa: tăng token_version; mở lại không tăng', async () => {
       const res = await http()
         .patch(`/api/v1/users/${ID.staff}/status`)
         .set('Authorization', admin())
@@ -341,23 +328,12 @@ describe('Tài khoản (e2e)', () => {
       expect(res.body.status).toBe('LOCKED');
       const row = await prisma.user.findUniqueOrThrow({ where: { id: ID.staff } });
       expect(row.tokenVersion).toBe(1);
-      const lock = await prisma.auditLog.findFirstOrThrow({
-        where: { targetId: ID.staff, action: 'USER_LOCK' },
-      });
-      expect(lock).toMatchObject({
-        actorId: ID.admin,
-        targetType: 'user',
-        before: { status: 'ACTIVE' },
-        after: { status: 'LOCKED' },
-        reason: 'Nghỉ việc từ 01/11',
-      });
 
       await http()
         .patch(`/api/v1/users/${ID.staff}/status`)
         .set('Authorization', admin())
         .send({ status: 'ACTIVE', reason: 'Đi làm lại' })
         .expect(200);
-      expect(await prisma.auditLog.count({ where: { targetId: ID.staff, action: 'USER_UNLOCK' } })).toBe(1);
       expect((await prisma.user.findUniqueOrThrow({ where: { id: ID.staff } })).tokenVersion).toBe(1);
     });
 
@@ -370,12 +346,12 @@ describe('Tài khoản (e2e)', () => {
       expect(res.body.error.code).toBe('FORBIDDEN');
     });
 
-    it('thiếu reason: 400; không có: 404; Staff gọi: 403', async () => {
+    it('CR-001: không gửi reason vẫn được; không có: 404; Staff gọi: 403', async () => {
       await http()
-        .patch(`/api/v1/users/${ID.staff}/status`)
+        .patch(`/api/v1/users/${ID.ptFreeUser}/status`)
         .set('Authorization', admin())
         .send({ status: 'LOCKED' })
-        .expect(400);
+        .expect(200);
       await http()
         .patch(`/api/v1/users/${UNKNOWN_ID}/status`)
         .set('Authorization', admin())
@@ -385,75 +361,6 @@ describe('Tài khoản (e2e)', () => {
         .patch(`/api/v1/users/${ID.ptFreeUser}/status`)
         .set('Authorization', await staffNow())
         .send({ status: 'LOCKED', reason: 'x' })
-        .expect(403);
-    });
-  });
-
-  describe('UC35 PATCH /users/{id}/role', () => {
-    it('PT rảnh sang STAFF: hồ sơ PT ngừng, tăng token_version, ghi audit', async () => {
-      const res = await http()
-        .patch(`/api/v1/users/${ID.ptFreeUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'STAFF', reason: 'Chuyển sang làm quầy' })
-        .expect(200);
-      expect(res.body).toMatchObject({ role: 'STAFF', trainer: null });
-      expect((await prisma.trainer.findUniqueOrThrow({ where: { id: ID.ptFree } })).status).toBe('INACTIVE');
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: ID.ptFreeUser } })).tokenVersion).toBe(1);
-      const log = await prisma.auditLog.findFirstOrThrow({
-        where: { targetId: ID.ptFreeUser, action: 'USER_ROLE_CHANGE' },
-      });
-      expect(log).toMatchObject({ before: { role: 'TRAINER' }, after: { role: 'STAFF' } });
-    });
-
-    it('Staff sang TRAINER: bật lại hồ sơ PT cũ', async () => {
-      const res = await http()
-        .patch(`/api/v1/users/${ID.ptFreeUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'TRAINER', reason: 'Quay lại làm PT' })
-        .expect(200);
-      expect(res.body.trainer).toMatchObject({ id: ID.ptFree, status: 'ACTIVE' });
-    });
-
-    it('đổi từ hoặc sang MEMBER: 422 ROLE_CHANGE_NOT_ALLOWED', async () => {
-      const toMember = await http()
-        .patch(`/api/v1/users/${ID.staff}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'MEMBER', reason: 'x' })
-        .expect(422);
-      expect(toMember.body.error.code).toBe('ROLE_CHANGE_NOT_ALLOWED');
-      const fromMember = await http()
-        .patch(`/api/v1/users/${ID.memberUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'STAFF', reason: 'x' })
-        .expect(422);
-      expect(fromMember.body.error.code).toBe('ROLE_CHANGE_NOT_ALLOWED');
-    });
-
-    it('PT còn lớp trong tương lai: 422 ROLE_CHANGE_NOT_ALLOWED, vai trò giữ nguyên', async () => {
-      const res = await http()
-        .patch(`/api/v1/users/${ID.ptBusyUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'STAFF', reason: 'x' })
-        .expect(422);
-      expect(res.body.error.code).toBe('ROLE_CHANGE_NOT_ALLOWED');
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: ID.ptBusyUser } })).role).toBe('TRAINER');
-    });
-
-    it('thiếu reason: 400; không có: 404; Staff gọi: 403', async () => {
-      await http()
-        .patch(`/api/v1/users/${ID.staff}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'ADMIN' })
-        .expect(400);
-      await http()
-        .patch(`/api/v1/users/${UNKNOWN_ID}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'ADMIN', reason: 'x' })
-        .expect(404);
-      await http()
-        .patch(`/api/v1/users/${ID.staff}/role`)
-        .set('Authorization', await staffNow())
-        .send({ role: 'ADMIN', reason: 'x' })
         .expect(403);
     });
   });

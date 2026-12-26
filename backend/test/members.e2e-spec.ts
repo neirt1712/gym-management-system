@@ -71,8 +71,7 @@ describe('Hội viên (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    // TRUNCATE không chạy trigger chặn DELETE của audit_logs, nên xóa sạch được DB test
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Admin', role: 'ADMIN' },
@@ -99,8 +98,8 @@ describe('Hội viên (e2e)', () => {
     });
     await prisma.member.createMany({
       data: [
-        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001', qrToken: 'qr-an' },
-        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002', qrToken: 'qr-binh' },
+        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001' },
+        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002' },
       ],
     });
     await prisma.trainer.createMany({
@@ -131,7 +130,6 @@ describe('Hội viên (e2e)', () => {
         durationUnitSnapshot: 'MONTH',
         totalSessionsSnapshot: 12,
         sessionMinutesSnapshot: 60,
-        includesClassSnapshot: true,
         startsOn: new Date('2026-10-01'),
         total: 3600000,
         status: 'PAID',
@@ -148,7 +146,6 @@ describe('Hội viên (e2e)', () => {
         packageName: 'PT 12 buổi',
         totalSessions: 12,
         sessionMinutes: 60,
-        includesClass: true,
         startsOn: new Date('2026-10-01'),
         endsOn: new Date('2026-11-30'),
       },
@@ -167,7 +164,6 @@ describe('Hội viên (e2e)', () => {
       data: {
         memberId: ID.an,
         subscriptionId: ID.ptSub,
-        method: 'QR',
         checkedInAt: new Date('2026-10-08T11:05:00Z'),
         checkedInBy: ID.staff,
       },
@@ -179,7 +175,7 @@ describe('Hội viên (e2e)', () => {
   });
 
   describe('UC19 GET /members', () => {
-    it('Staff thấy mọi hội viên, tạo mới nhất trước, không có qrToken', async () => {
+    it('Staff thấy mọi hội viên, tạo mới nhất trước', async () => {
       const res = await http().get('/api/v1/members').set('Authorization', staff()).expect(200);
       expect(res.body.data.map((m: { memberCode: string }) => m.memberCode)).toEqual([
         'HV000002',
@@ -194,13 +190,12 @@ describe('Hội viên (e2e)', () => {
         phone: '0901234567',
         email: 'an@gym.local',
         dob: null,
-        avatarUrl: null,
         accountStatus: 'ACTIVE',
-        accountActivated: true,
         hasActiveSubscription: true,
         createdAt: '2026-10-01T08:00:00+07:00',
       });
-      expect(res.body.data[0]).toMatchObject({ accountActivated: false, hasActiveSubscription: false });
+      expect(res.body.data[0]).toMatchObject({ hasActiveSubscription: false });
+      expect(res.body.data[0]).not.toHaveProperty('accountActivated');
     });
 
     it('tìm tên không dấu, theo SĐT, theo mã', async () => {
@@ -266,7 +261,6 @@ describe('Hội viên (e2e)', () => {
           startsOn: '2026-10-01',
           endsOn: '2026-11-30',
           status: 'ACTIVE',
-          includesClass: true,
           sessions: { total: 12, used: 3, held: 2, remaining: 9, bookable: 7 },
         },
       ]);
@@ -289,11 +283,17 @@ describe('Hội viên (e2e)', () => {
   });
 
   describe('UC20 POST /members', () => {
-    it('Staff tạo hồ sơ chưa có mật khẩu, mã HV tăng dần', async () => {
+    it('UC13 Staff tạo hội viên kèm mật khẩu ban đầu, mã HV tăng dần, đăng nhập được ngay', async () => {
       const res = await http()
         .post('/api/v1/members')
         .set('Authorization', staff())
-        .send({ fullName: 'Lê Văn Cường', phone: '0987654321', email: null, dob: '2000-01-15' })
+        .send({
+          fullName: 'Lê Văn Cường',
+          phone: '0987654321',
+          password: 'matkhau123',
+          email: null,
+          dob: '2000-01-15',
+        })
         .expect(201);
       expect(res.body).toMatchObject({
         memberCode: 'HV000003',
@@ -301,19 +301,26 @@ describe('Hội viên (e2e)', () => {
         phone: '0987654321',
         email: null,
         dob: '2000-01-15',
-        accountActivated: false,
         hasActiveSubscription: false,
         subscriptions: [],
         currentCheckIn: null,
       });
       const user = await prisma.user.findUniqueOrThrow({ where: { phone: '0987654321' } });
-      expect(user).toMatchObject({ role: 'MEMBER', passwordHash: null });
+      expect(user.role).toBe('MEMBER');
+      expect(user.passwordHash).not.toBe('matkhau123');
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ phone: '0987654321', password: 'matkhau123' })
+        .expect(200);
     });
 
     it('hai Staff tạo cùng lúc không sinh trùng mã', async () => {
       const results = await Promise.all(
         ['0977000001', '0977000002', '0977000003'].map((phone) =>
-          http().post('/api/v1/members').set('Authorization', staff()).send({ fullName: 'Khách', phone }),
+          http()
+            .post('/api/v1/members')
+            .set('Authorization', staff())
+            .send({ fullName: 'Khách', phone, password: 'matkhau123' }),
         ),
       );
       expect(results.map((r) => r.status)).toEqual([201, 201, 201]);
@@ -327,7 +334,7 @@ describe('Hội viên (e2e)', () => {
           http()
             .post('/api/v1/members')
             .set('Authorization', staff())
-            .send({ fullName: 'Khách', phone: '0944000000' }),
+            .send({ fullName: 'Khách', phone: '0944000000', password: 'matkhau123' }),
         ),
       );
       expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
@@ -343,14 +350,14 @@ describe('Hội viên (e2e)', () => {
       const phone = await http()
         .post('/api/v1/members')
         .set('Authorization', staff())
-        .send({ fullName: 'Trùng', phone: '0901234567' })
+        .send({ fullName: 'Trùng', phone: '0901234567', password: 'matkhau123' })
         .expect(409);
       expect(phone.body.error).toMatchObject({ code: 'PHONE_DUPLICATED', details: { memberId: ID.an } });
 
       const email = await http()
         .post('/api/v1/members')
         .set('Authorization', staff())
-        .send({ fullName: 'Trùng', phone: '0966000000', email: 'an@gym.local' })
+        .send({ fullName: 'Trùng', phone: '0966000000', password: 'matkhau123', email: 'an@gym.local' })
         .expect(409);
       expect(email.body.error.code).toBe('EMAIL_DUPLICATED');
     });
@@ -359,7 +366,7 @@ describe('Hội viên (e2e)', () => {
       const res = await http()
         .post('/api/v1/members')
         .set('Authorization', staff())
-        .send({ fullName: 'Trùng', phone: '0900000021' })
+        .send({ fullName: 'Trùng', phone: '0900000021', password: 'matkhau123' })
         .expect(409);
       expect(res.body.error).toMatchObject({ code: 'PHONE_DUPLICATED', details: null });
     });
@@ -368,14 +375,18 @@ describe('Hội viên (e2e)', () => {
       await http()
         .post('/api/v1/members')
         .set('Authorization', trainer())
-        .send({ fullName: 'X', phone: '0955000000' })
+        .send({ fullName: 'X', phone: '0955000000', password: 'matkhau123' })
         .expect(403);
       const res = await http()
         .post('/api/v1/members')
         .set('Authorization', staff())
-        .send({ fullName: 'X', phone: '12345', dob: '15/01/2000' })
+        .send({ fullName: 'X', phone: '12345', password: 'ngan', dob: '15/01/2000' })
         .expect(400);
-      expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual(['phone', 'dob']);
+      expect(res.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+        'phone',
+        'password',
+        'dob',
+      ]);
     });
   });
 

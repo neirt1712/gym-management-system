@@ -36,7 +36,6 @@ const toCheckInResponse = (c: CheckInRow, today: Date = vnToday()) => {
       memberCode: c.member.memberCode,
       fullName: c.member.user.fullName,
       phone: c.member.user.phone,
-      avatarUrl: c.member.user.avatarUrl,
     },
     subscription: {
       id: c.subscription.id,
@@ -44,7 +43,6 @@ const toCheckInResponse = (c: CheckInRow, today: Date = vnToday()) => {
       endsOn: toDateOnly(c.subscription.endsOn),
       daysLeft: left,
     },
-    method: c.method,
     checkedInAt: toVnDateTime(c.checkedInAt),
     checkedOutAt: c.checkedOutAt ? toVnDateTime(c.checkedOutAt) : null,
     checkoutType: c.checkoutType,
@@ -59,22 +57,15 @@ export class CheckInsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * UC16. Thứ tự kiểm tra theo openapi: tìm hội viên → lượt chưa check-out → gói.
+   * UC10 (check-in bằng số điện thoại). Thứ tự kiểm tra theo openapi: tìm hội viên → lượt chưa check-out → gói.
    * Chọn gói ACTIVE có hiệu lực hôm nay, hết hạn sớm nhất. Gói PT ACTIVE cũng được vào phòng (Q17b).
    * Gói chưa tới startsOn không tính (Q17b → NO_ACTIVE_SUBSCRIPTION). Không trừ buổi PT.
    */
   async create(dto: CreateCheckInDto, staff: AuthUser) {
-    if ((dto.qrToken === undefined) === (dto.phone === undefined)) {
-      throw new AppError('VALIDATION_ERROR', [
-        { field: 'body', messages: ['Gửi đúng một trong qrToken hoặc phone'] },
-      ]);
-    }
-
-    const member = dto.qrToken
-      ? await this.prisma.member.findUnique({ where: { qrToken: dto.qrToken } })
-      : ((await this.prisma.user.findUnique({ where: { phone: dto.phone }, include: { member: true } }))
-          ?.member ?? null);
-    if (!member) throw new AppError(dto.qrToken ? 'INVALID_QR' : 'NOT_FOUND');
+    const member =
+      (await this.prisma.user.findUnique({ where: { phone: dto.phone }, include: { member: true } }))
+        ?.member ?? null;
+    if (!member) throw new AppError('NOT_FOUND');
 
     const open = await this.prisma.checkIn.findFirst({
       where: { memberId: member.id, checkedOutAt: null },
@@ -90,7 +81,6 @@ export class CheckInsService {
         data: {
           memberId: member.id,
           subscriptionId: subscription.id,
-          method: dto.qrToken ? 'QR' : 'PHONE',
           checkedInBy: staff.id,
         },
         include: INCLUDE,
@@ -182,7 +172,7 @@ export class CheckInsService {
 
   /**
    * Gói ACTIVE có hiệu lực hôm nay, hết hạn sớm nhất. Không có thì báo lý do:
-   * đang bảo lưu → SUBSCRIPTION_FROZEN; từng có gói nay đã hết hạn → SUBSCRIPTION_EXPIRED;
+   * từng có gói nay đã hết hạn → SUBSCRIPTION_EXPIRED;
    * còn lại (chưa mua, gói chưa tới ngày bắt đầu, đã hủy) → NO_ACTIVE_SUBSCRIPTION.
    */
   private async pickSubscription(memberId: string, today: Date): Promise<Subscription> {
@@ -191,9 +181,6 @@ export class CheckInsService {
       orderBy: [{ endsOn: 'asc' }, { id: 'asc' }],
     });
     if (usable) return usable;
-
-    const frozen = await this.prisma.subscription.count({ where: { memberId, status: 'FROZEN' } });
-    if (frozen > 0) throw new AppError('SUBSCRIPTION_FROZEN');
 
     // Gói ACTIVE quá endsOn mà job chưa chuyển EXPIRED vẫn tính là hết hạn
     const expired = await this.prisma.subscription.count({

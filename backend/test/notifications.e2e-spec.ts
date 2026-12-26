@@ -48,7 +48,7 @@ describe('Thông báo (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.an, phone: '0901234567', fullName: 'Nguyễn Văn An', role: 'MEMBER' },

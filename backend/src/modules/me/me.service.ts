@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomBytes } from 'crypto';
 import { AppError } from '../../common/errors/app-error';
 import { isEmptyPatch } from '../../common/http/patch';
 import type { AuthUser } from '../../common/http/request-context';
@@ -54,15 +53,5 @@ export class MeService {
       if (isUniqueViolation(e)) throw new AppError('EMAIL_DUPLICATED');
       throw e;
     }
-  }
-
-  /** UC15, Q6. Mã cũ hết hiệu lực ngay. */
-  async regenerateQrToken(authUser: AuthUser) {
-    const member = await this.prisma.member.update({
-      where: { userId: authUser.id },
-      data: { qrToken: randomBytes(16).toString('hex') },
-      select: { qrToken: true },
-    });
-    return { qrToken: member.qrToken };
   }
 }

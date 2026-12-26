@@ -6,7 +6,6 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import type { AccessTokenPayload } from '../src/common/auth/jwt-auth.guard';
 import { todayVn } from '../src/common/time/vn-date';
-import { signParams } from '../src/modules/payments/vnpay';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /*
@@ -19,12 +18,6 @@ if (!new URL(TEST_DATABASE_URL).pathname.endsWith('_test')) {
   throw new Error('TEST_DATABASE_URL phải trỏ tới DB tên *_test');
 }
 process.env.DATABASE_URL = TEST_DATABASE_URL;
-
-const VNPAY_SECRET = 'vnpay-test-secret';
-process.env.VNPAY_TMN_CODE = 'TESTCODE';
-process.env.VNPAY_HASH_SECRET = VNPAY_SECRET;
-process.env.VNPAY_URL = 'https://sandbox.example/pay';
-process.env.VNPAY_RETURN_URL = 'http://localhost:5173/result';
 
 const ID = {
   admin: '00000000-0000-4000-8000-000000000001',
@@ -58,28 +51,9 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
       .expect(201);
     return res.body.id as string;
   };
-  const createPayment = async (orderId: string, method: 'CASH' | 'VNPAY') => {
-    const res = await http()
-      .post(`/api/v1/orders/${orderId}/payments`)
-      .set('Authorization', an())
-      .send({ method })
-      .expect(201);
-    return res.body as { id: string; merchantRef: string; amount: number; checkoutUrl: string | null };
-  };
-  const ipn = (merchantRef: string, overrides: Record<string, string> = {}) => {
-    const params: Record<string, string> = {
-      vnp_TxnRef: merchantRef,
-      vnp_Amount: '50000000',
-      vnp_ResponseCode: '00',
-      vnp_TransactionStatus: '00',
-      vnp_TransactionNo: `VNP${merchantRef}`,
-      ...overrides,
-    };
-    return http()
-      .get('/api/v1/payments/vnpay/ipn')
-      .query({ ...params, vnp_SecureHash: signParams(params, VNPAY_SECRET) })
-      .expect(200);
-  };
+  /** CR-001: đơn luôn trả tiền mặt, payment PENDING tạo cùng đơn. */
+  const pendingPayment = (orderId: string) =>
+    prisma.payment.findFirstOrThrow({ where: { orderId, status: 'PENDING' } });
 
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret';
@@ -94,8 +68,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
   });
 
   beforeEach(async () => {
-    // TRUNCATE không chạy trigger chặn DELETE của audit_logs, nên xóa sạch được DB test
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Admin', role: 'ADMIN' },
@@ -107,8 +80,8 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
     });
     await prisma.member.createMany({
       data: [
-        { id: ID.an, userId: ID.anUser, memberCode: 'HV000005', qrToken: 'qr-an' },
-        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000006', qrToken: 'qr-binh' },
+        { id: ID.an, userId: ID.anUser, memberCode: 'HV000005' },
+        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000006' },
       ],
     });
     await prisma.package.createMany({
@@ -212,7 +185,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
   describe('Hủy đơn', () => {
     it('hội viên hủy được; hủy lặp vẫn 200; payment chờ chuyển FAILED', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       const res = await http()
         .post(`/api/v1/orders/${orderId}/cancel`)
         .set('Authorization', an())
@@ -223,7 +196,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
       expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status).toBe('FAILED');
     });
 
-    it('Staff hủy hộ phải có lý do và ghi audit', async () => {
+    it('Staff hủy hộ phải có lý do', async () => {
       const orderId = await createOrder();
       await http()
         .post(`/api/v1/orders/${orderId}/cancel`)
@@ -235,12 +208,11 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
         .set('Authorization', staff())
         .send({ reason: 'Khách đổi ý' })
         .expect(200);
-      expect(await prisma.auditLog.count({ where: { action: 'ORDER_CANCEL' } })).toBe(1);
     });
 
     it('đơn đã PAID thì ORDER_NOT_PENDING', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       await http()
         .post(`/api/v1/payments/${payment.id}/confirm-cash`)
         .set('Authorization', staff())
@@ -256,9 +228,9 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
   });
 
   describe('UC13 tiền mặt', () => {
-    it('xác nhận tạo cùng lúc đơn PAID, biên lai, gói ACTIVE, thông báo, audit', async () => {
+    it('xác nhận tạo cùng lúc đơn PAID, biên lai, gói ACTIVE, thông báo', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       const res = await http()
         .post(`/api/v1/payments/${payment.id}/confirm-cash`)
         .set('Authorization', staff())
@@ -271,19 +243,17 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
       expect(order.body.receiptNo).toMatch(/^BL-\d{8}-0001$/);
       expect(order.body.receipt).toMatchObject({
         amount: 500000,
-        method: 'CASH',
         collectedBy: { id: ID.staff },
       });
       expect(order.body.subscriptionId).toEqual(expect.any(String));
       expect(await prisma.notification.count({ where: { userId: ID.anUser, type: 'PAYMENT_SUCCESS' } })).toBe(
         1,
       );
-      expect(await prisma.auditLog.count({ where: { action: 'CASH_CONFIRM' } })).toBe(1);
     });
 
     it('gửi lặp và gửi song song chỉ tạo một gói', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       const send = () =>
         http()
           .post(`/api/v1/payments/${payment.id}/confirm-cash`)
@@ -297,7 +267,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
 
     it('sai số tiền thì CASH_AMOUNT_MISMATCH và không tạo gói', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       const res = await http()
         .post(`/api/v1/payments/${payment.id}/confirm-cash`)
         .set('Authorization', staff())
@@ -312,108 +282,19 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
 
     it('hội viên không tự xác nhận được', async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       await http()
         .post(`/api/v1/payments/${payment.id}/confirm-cash`)
         .set('Authorization', an())
         .send({ receivedAmount: 500000 })
         .expect(403);
     });
-
-    it('xác nhận payment VNPay thì VALIDATION_ERROR', async () => {
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      await http()
-        .post(`/api/v1/payments/${payment.id}/confirm-cash`)
-        .set('Authorization', staff())
-        .send({ receivedAmount: 500000 })
-        .expect(400);
-    });
-  });
-
-  describe('UC12 VNPay', () => {
-    it('tạo payment trả checkoutUrl; bấm lại thì payment cũ FAILED', async () => {
-      const orderId = await createOrder();
-      const first = await createPayment(orderId, 'VNPAY');
-      expect(first.checkoutUrl).toContain('vnp_SecureHash=');
-      const second = await createPayment(orderId, 'VNPAY');
-      expect((await prisma.payment.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('FAILED');
-      expect(second.id).not.toBe(first.id);
-    });
-
-    it('IPN thành công kích hoạt gói; gọi lặp trả 02, không tạo gói lần hai', async () => {
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      expect((await ipn(payment.merchantRef)).body.RspCode).toBe('00');
-      expect((await ipn(payment.merchantRef)).body.RspCode).toBe('02');
-      expect(await prisma.subscription.count({ where: { orderId } })).toBe(1);
-      const saved = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
-      expect(saved.gatewayTxnId).toBe(`VNP${payment.merchantRef}`);
-      expect(saved.gatewayPayload).not.toBeNull();
-    });
-
-    it('sai chữ ký trả 97, không đổi gì', async () => {
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      const res = await http()
-        .get('/api/v1/payments/vnpay/ipn')
-        .query({ vnp_TxnRef: payment.merchantRef, vnp_Amount: '50000000', vnp_SecureHash: 'sai' })
-        .expect(200);
-      expect(res.body.RspCode).toBe('97');
-      expect(await prisma.subscription.count()).toBe(0);
-    });
-
-    it('không tìm thấy trả 01; sai số tiền trả 04', async () => {
-      expect((await ipn('KHONGCO')).body.RspCode).toBe('01');
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      expect((await ipn(payment.merchantRef, { vnp_Amount: '100' })).body.RspCode).toBe('04');
-    });
-
-    it('thất bại thì payment FAILED, đơn vẫn PENDING, có thông báo', async () => {
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      const res = await ipn(payment.merchantRef, { vnp_ResponseCode: '24', vnp_TransactionStatus: '02' });
-      expect(res.body.RspCode).toBe('00');
-      expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('PENDING');
-      expect(await prisma.notification.count({ where: { type: 'PAYMENT_FAILED' } })).toBe(1);
-    });
-
-    it('Q17d: link cũ báo thành công khi đơn còn PENDING thì ghi nhận', async () => {
-      const orderId = await createOrder();
-      const old = await createPayment(orderId, 'VNPAY');
-      const latest = await createPayment(orderId, 'VNPAY');
-      expect((await ipn(old.merchantRef)).body.RspCode).toBe('00');
-      expect((await prisma.payment.findUniqueOrThrow({ where: { id: latest.id } })).status).toBe('FAILED');
-      expect(await prisma.subscription.count({ where: { orderId } })).toBe(1);
-    });
-
-    it('Q17d: đơn không còn PENDING thì chỉ lưu dữ liệu, không kích hoạt', async () => {
-      const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'VNPAY');
-      await http().post(`/api/v1/orders/${orderId}/cancel`).set('Authorization', an()).send({}).expect(200);
-      expect((await ipn(payment.merchantRef)).body.RspCode).toBe('02');
-      expect(await prisma.subscription.count()).toBe(0);
-      const saved = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
-      expect(saved.gatewayPayload).not.toBeNull();
-    });
-
-    it('tạo thanh toán cho đơn không còn PENDING thì ORDER_NOT_PENDING', async () => {
-      const orderId = await createOrder();
-      await http().post(`/api/v1/orders/${orderId}/cancel`).set('Authorization', an()).send({}).expect(200);
-      const res = await http()
-        .post(`/api/v1/orders/${orderId}/payments`)
-        .set('Authorization', an())
-        .send({ method: 'CASH' })
-        .expect(409);
-      expect(res.body.error.code).toBe('ORDER_NOT_PENDING');
-    });
   });
 
   describe('UC14 lịch sử và UC10 gói của tôi', () => {
     const buy = async () => {
       const orderId = await createOrder();
-      const payment = await createPayment(orderId, 'CASH');
+      const payment = await pendingPayment(orderId);
       await http()
         .post(`/api/v1/payments/${payment.id}/confirm-cash`)
         .set('Authorization', staff())
@@ -488,7 +369,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
 
     it('Q24e: đơn quá hạn chuyển EXPIRED khi xem lại, payment đang chờ chuyển FAILED', async () => {
       const orderId = await createOrder();
-      await createPayment(orderId, 'CASH');
+      await pendingPayment(orderId);
       await prisma.order.update({ where: { id: orderId }, data: { expiresAt: new Date(Date.now() - 1000) } });
 
       const res = await http().get(`/api/v1/orders/${orderId}`).set('Authorization', an()).expect(200);

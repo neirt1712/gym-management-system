@@ -25,13 +25,13 @@ export class PackagesController {
 
   @Roles('ADMIN')
   @Post()
-  create(@Body() dto: CreatePackageDto, @CurrentUser() user: AuthUser) {
-    return this.packages.create(dto, user);
+  create(@Body() dto: CreatePackageDto) {
+    return this.packages.create(dto);
   }
 
   @Roles('ADMIN')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdatePackageDto, @CurrentUser() user: AuthUser) {
-    return this.packages.update(id, dto, user);
+  update(@Param('id') id: string, @Body() dto: UpdatePackageDto) {
+    return this.packages.update(id, dto);
   }
 }

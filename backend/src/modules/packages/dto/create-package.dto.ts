@@ -1,7 +1,6 @@
 import {
   ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -48,9 +47,6 @@ export class CreatePackageDto {
   @IsInt()
   @Min(15)
   sessionMinutes?: number | null;
-
-  @IsBoolean()
-  includesClass: boolean;
 
   @IsOptional()
   @IsArray()

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { MemberPasswordService } from './member-password.service';
 import { MembersController } from './members.controller';
 import { MembersService } from './members.service';
 
@@ -9,6 +8,6 @@ import { MembersService } from './members.service';
  */
 @Module({
   controllers: [MembersController],
-  providers: [MembersService, MemberPasswordService],
+  providers: [MembersService],
 })
 export class MembersModule {}

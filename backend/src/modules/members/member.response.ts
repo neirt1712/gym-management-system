@@ -56,9 +56,7 @@ export type MemberResponse = {
   phone: string;
   email: string | null;
   dob: string | null;
-  avatarUrl: string | null;
   accountStatus: UserStatus;
-  accountActivated: boolean;
   hasActiveSubscription: boolean;
   createdAt: string;
 };
@@ -70,7 +68,6 @@ export type SubscriptionSummaryResponse = {
   startsOn: string;
   endsOn: string;
   status: SubscriptionStatus;
-  includesClass: boolean;
   sessions: SessionCounts | null;
 };
 
@@ -91,10 +88,7 @@ export const toMemberResponse = (
   phone: member.user.phone,
   email: member.user.email,
   dob: member.user.dob ? toDateOnly(member.user.dob) : null,
-  avatarUrl: member.user.avatarUrl,
   accountStatus: member.user.status,
-  // Hồ sơ tạo tại quầy chưa đặt mật khẩu thì chưa kích hoạt
-  accountActivated: member.user.passwordHash !== null,
   hasActiveSubscription,
   createdAt: toVnDateTime(member.user.createdAt),
 });
@@ -109,6 +103,5 @@ export const toSubscriptionSummary = (
   startsOn: toDateOnly(sub.startsOn),
   endsOn: toDateOnly(sub.endsOn),
   status: sub.status,
-  includesClass: sub.includesClass,
   sessions: sub.totalSessions === null ? null : toSessionCounts(sub.totalSessions, countByStatus),
 });

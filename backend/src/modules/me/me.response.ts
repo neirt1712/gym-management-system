@@ -6,14 +6,13 @@ export type MeEntity = User & {
   trainer: Trainer | null;
 };
 
-/** openapi: Me. Phần không thuộc vai trò trả null. qrToken chỉ chủ tài khoản thấy. */
+/** openapi: Me. Phần không thuộc vai trò trả null. */
 export const toMeResponse = (user: MeEntity) => ({
   id: user.id,
   fullName: user.fullName,
   phone: user.phone,
   email: user.email,
   dob: user.dob ? toDateOnly(user.dob) : null,
-  avatarUrl: user.avatarUrl,
   role: user.role,
   status: user.status,
   shift: user.shift,
@@ -21,7 +20,6 @@ export const toMeResponse = (user: MeEntity) => ({
     ? {
         id: user.member.id,
         memberCode: user.member.memberCode,
-        qrToken: user.member.qrToken,
         hasActiveSubscription: user.member.subscriptions.length > 0,
       }
     : null,

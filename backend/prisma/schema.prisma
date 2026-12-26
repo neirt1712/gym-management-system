@@ -1,4 +1,4 @@
-// schema.prisma — đủ 18 bảng theo docs/spec/erd-v3.md (+ Q16: orders.created_at, payments.created_at).
+// schema.prisma — 10 bảng sau khi rút gọn còn 20 UC (docs/handoff/rut-gon-20uc.md, Q29).
 // Chủ file: Hồng Anh. Người khác muốn đổi: viết đề xuất, Hồng Anh tạo migration.
 // Quy ước: model PascalCase số ít + @@map snake_case; field camelCase + @map snake_case.
 // Ràng buộc Prisma không biểu diễn được nằm ở prisma/sql/rules.sql (dán vào cuối migration init).
@@ -53,11 +53,6 @@ enum OrderStatus {
   EXPIRED
 }
 
-enum PaymentMethod {
-  VNPAY
-  CASH
-}
-
 enum PaymentStatus {
   PENDING
   SUCCESS
@@ -66,14 +61,8 @@ enum PaymentStatus {
 
 enum SubscriptionStatus {
   ACTIVE
-  FROZEN
   EXPIRED
   CANCELLED
-}
-
-enum CheckInMethod {
-  QR
-  PHONE
 }
 
 enum CheckoutType {
@@ -91,36 +80,6 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
-// Bên đang được hỏi trong thương lượng lịch PT
-enum AwaitingRole {
-  MEMBER
-  TRAINER
-}
-
-enum ProposalKind {
-  INITIAL
-  COUNTER
-  RESCHEDULE
-  CANCEL
-}
-
-enum ProposalStatus {
-  OPEN
-  ACCEPTED
-  REJECTED
-  SUPERSEDED
-}
-
-enum ClassStatus {
-  SCHEDULED
-  CANCELLED
-}
-
-enum EnrollmentStatus {
-  REGISTERED
-  CANCELLED
-}
-
 // ---------- 1. users ----------
 
 model User {
@@ -128,11 +87,9 @@ model User {
   // Q15: email không bắt buộc. Unique trên cột cho phép nhiều NULL trong PostgreSQL.
   email        String?    @unique
   phone        String     @unique
-  // null khi hồ sơ tạo tại quầy chưa kích hoạt
   passwordHash String?    @map("password_hash")
   fullName     String     @map("full_name")
   dob          DateTime?  @map("date_of_birth") @db.Date
-  avatarUrl    String?    @map("avatar_url")
   role         Role
   status       UserStatus @default(ACTIVE)
   // chỉ dùng cho STAFF
@@ -144,14 +101,11 @@ model User {
 
   member                Member?
   trainer               Trainer?
-  passwordResetTokens   PasswordResetToken[]
-  ordersCreated         Order[]               @relation("OrderCreatedBy")
-  paymentsConfirmed     Payment[]             @relation("PaymentConfirmedBy")
-  checkInsConfirmed     CheckIn[]             @relation("CheckInBy")
-  appointmentsCompleted Appointment[]         @relation("AppointmentCompletedBy")
-  proposals             AppointmentProposal[]
+  ordersCreated         Order[]        @relation("OrderCreatedBy")
+  paymentsConfirmed     Payment[]      @relation("PaymentConfirmedBy")
+  checkInsConfirmed     CheckIn[]      @relation("CheckInBy")
+  appointmentsCompleted Appointment[]  @relation("AppointmentCompletedBy")
   notifications         Notification[]
-  auditLogs             AuditLog[]
 
   @@map("users")
 }
@@ -163,16 +117,12 @@ model Member {
   userId     String @unique @map("user_id") @db.Uuid
   // dạng HV000001
   memberCode String @unique @map("member_code")
-  qrToken    String @unique @map("qr_token")
 
-  user          User              @relation(fields: [userId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
   orders        Order[]
   subscriptions Subscription[]
   checkIns      CheckIn[]
   appointments  Appointment[]
-  enrollments   ClassEnrollment[]
-  trainingPlans TrainingPlan[]
-  trainingNotes TrainingNote[]
 
   @@map("members")
 }
@@ -187,43 +137,10 @@ model Trainer {
   experienceYears Int?          @map("experience_years")
   status          TrainerStatus @default(ACTIVE)
 
-  user           User                  @relation(fields: [userId], references: [id])
-  availabilities TrainerAvailability[]
-  appointments   Appointment[]
-  classes        Class[]
-  trainingPlans  TrainingPlan[]
-  trainingNotes  TrainingNote[]
+  user         User          @relation(fields: [userId], references: [id])
+  appointments Appointment[]
 
   @@map("trainers")
-}
-
-// ---------- 4. trainer_availabilities ----------
-
-model TrainerAvailability {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  trainerId String   @map("trainer_id") @db.Uuid
-  startsAt  DateTime @map("starts_at") @db.Timestamptz(6)
-  endsAt    DateTime @map("ends_at") @db.Timestamptz(6)
-
-  trainer Trainer @relation(fields: [trainerId], references: [id])
-
-  @@index([trainerId, startsAt])
-  @@map("trainer_availabilities")
-}
-
-// ---------- 5. password_reset_tokens ----------
-
-model PasswordResetToken {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
-  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
-
-  user User @relation(fields: [userId], references: [id])
-
-  @@index([userId])
-  @@map("password_reset_tokens")
 }
 
 // ---------- 6. packages ----------
@@ -240,7 +157,6 @@ model Package {
   // null với gói GYM
   totalSessions  Int?          @map("total_sessions")
   sessionMinutes Int?          @map("session_minutes")
-  includesClass  Boolean       @default(false) @map("includes_class")
   benefits       String[]      @default([])
   status         PackageStatus @default(ACTIVE)
 
@@ -264,7 +180,6 @@ model Order {
   durationUnitSnapshot   DurationUnit @map("duration_unit_snapshot")
   totalSessionsSnapshot  Int?         @map("total_sessions_snapshot")
   sessionMinutesSnapshot Int?         @map("session_minutes_snapshot")
-  includesClassSnapshot  Boolean      @map("includes_class_snapshot")
   startsOn               DateTime     @map("starts_on") @db.Date
   total                  Int
   status                 OrderStatus  @default(PENDING)
@@ -292,19 +207,14 @@ model Order {
 // ---------- 8. payments ----------
 
 model Payment {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  orderId        String        @map("order_id") @db.Uuid
-  method         PaymentMethod
-  amount         Int
-  status         PaymentStatus @default(PENDING)
-  merchantRef    String        @unique @map("merchant_reference")
-  // unique khi khác null (PostgreSQL cho nhiều NULL)
-  gatewayTxnId   String?       @unique @map("gateway_transaction_id")
-  gatewayPayload Json?         @map("gateway_payload") @db.JsonB
-  confirmedBy    String?       @map("confirmed_by_user_id") @db.Uuid
-  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(6)
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId     String        @map("order_id") @db.Uuid
+  amount      Int
+  status      PaymentStatus @default(PENDING)
+  confirmedBy String?       @map("confirmed_by_user_id") @db.Uuid
+  paidAt      DateTime?     @map("paid_at") @db.Timestamptz(6)
   // Q16: ERD v3 chưa có
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   order     Order @relation(fields: [orderId], references: [id])
   confirmer User? @relation("PaymentConfirmedBy", fields: [confirmedBy], references: [id])
@@ -326,14 +236,10 @@ model Subscription {
   packageName    String             @map("package_name")
   totalSessions  Int?               @map("total_sessions")
   sessionMinutes Int?               @map("session_minutes")
-  includesClass  Boolean            @map("includes_class")
   startsOn       DateTime           @map("starts_on") @db.Date
   // tính cả ngày đó
   endsOn         DateTime           @map("ends_on") @db.Date
   status         SubscriptionStatus @default(ACTIVE)
-  frozenFrom     DateTime?          @map("freeze_starts_on") @db.Date
-  frozenDays     Int?               @map("freeze_days")
-  freezeReason   String?            @map("freeze_reason")
 
   member        Member        @relation(fields: [memberId], references: [id])
   package       Package       @relation(fields: [packageId], references: [id])
@@ -352,7 +258,6 @@ model CheckIn {
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   memberId       String        @map("member_id") @db.Uuid
   subscriptionId String        @map("subscription_id") @db.Uuid
-  method         CheckInMethod
   checkedInAt    DateTime      @default(now()) @map("checked_in_at") @db.Timestamptz(6)
   checkedOutAt   DateTime?     @map("checked_out_at") @db.Timestamptz(6)
   checkoutType   CheckoutType? @map("checkout_type")
@@ -375,21 +280,16 @@ model Appointment {
   memberId       String            @map("member_id") @db.Uuid
   trainerId      String            @map("trainer_id") @db.Uuid
   status         AppointmentStatus @default(PENDING)
-  // null khi không còn chờ ai (CONFIRMED trở đi)
-  awaitingRole   AwaitingRole?     @map("awaiting_role")
-  // tăng 1 mỗi lần đổi; client gửi expectedVersion để chống ghi đè
-  version        Int               @default(0)
   startsAt       DateTime          @map("starts_at") @db.Timestamptz(6)
   endsAt         DateTime          @map("ends_at") @db.Timestamptz(6)
   completedBy    String?           @map("completed_by_user_id") @db.Uuid
   completedAt    DateTime?         @map("completed_at") @db.Timestamptz(6)
   note           String?
 
-  subscription Subscription          @relation(fields: [subscriptionId], references: [id])
-  member       Member                @relation(fields: [memberId], references: [id])
-  trainer      Trainer               @relation(fields: [trainerId], references: [id])
-  completer    User?                 @relation("AppointmentCompletedBy", fields: [completedBy], references: [id])
-  proposals    AppointmentProposal[]
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+  member       Member       @relation(fields: [memberId], references: [id])
+  trainer      Trainer      @relation(fields: [trainerId], references: [id])
+  completer    User?        @relation("AppointmentCompletedBy", fields: [completedBy], references: [id])
 
   @@index([trainerId, startsAt])
   @@index([memberId, startsAt])
@@ -397,114 +297,12 @@ model Appointment {
   @@map("appointments")
 }
 
-// ---------- 12. appointment_proposals ----------
-
-model AppointmentProposal {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  appointmentId String         @map("appointment_id") @db.Uuid
-  kind          ProposalKind
-  proposedBy    String         @map("proposed_by_user_id") @db.Uuid
-  // vai trò người đề xuất lúc đề xuất (Staff có thể đề xuất hộ hội viên)
-  proposedRole  Role           @map("proposed_role")
-  // null với CANCEL
-  startsAt      DateTime?      @map("starts_at") @db.Timestamptz(6)
-  endsAt        DateTime?      @map("ends_at") @db.Timestamptz(6)
-  note          String?
-  status        ProposalStatus @default(OPEN)
-  rejectReason  String?        @map("reject_reason")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  appointment Appointment @relation(fields: [appointmentId], references: [id])
-  proposer    User        @relation(fields: [proposedBy], references: [id])
-
-  @@index([appointmentId, createdAt])
-  @@map("appointment_proposals")
-}
-
-// ---------- 13. training_plans ----------
-
-model TrainingPlan {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  memberId        String   @map("member_id") @db.Uuid
-  trainerId       String   @map("trainer_id") @db.Uuid
-  title           String
-  // [{ name, sets, reps, weightKg, note }]
-  exercises       Json     @default("[]") @db.JsonB
-  progressPercent Int      @default(0) @map("progress_percent")
-  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  member  Member         @relation(fields: [memberId], references: [id])
-  trainer Trainer        @relation(fields: [trainerId], references: [id])
-  notes   TrainingNote[]
-
-  @@index([memberId])
-  @@map("training_plans")
-}
-
-// ---------- 14. training_notes ----------
-
-model TrainingNote {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  memberId        String   @map("member_id") @db.Uuid
-  trainerId       String   @map("trainer_id") @db.Uuid
-  planId          String?  @map("training_plan_id") @db.Uuid
-  content         String
-  progressPercent Int?     @map("progress_percent")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  member  Member        @relation(fields: [memberId], references: [id])
-  trainer Trainer       @relation(fields: [trainerId], references: [id])
-  plan    TrainingPlan? @relation(fields: [planId], references: [id])
-
-  @@index([memberId, createdAt])
-  @@map("training_notes")
-}
-
-// ---------- 15. classes ----------
-
-model Class {
-  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name                String
-  description         String?
-  trainerId           String      @map("trainer_id") @db.Uuid
-  capacity            Int
-  startsAt            DateTime    @map("starts_at") @db.Timestamptz(6)
-  endsAt              DateTime    @map("ends_at") @db.Timestamptz(6)
-  // decisions.md #11: mặc định 120 phút
-  cancelBeforeMinutes Int         @default(120) @map("cancel_before_minutes")
-  status              ClassStatus @default(SCHEDULED)
-
-  trainer     Trainer           @relation(fields: [trainerId], references: [id])
-  enrollments ClassEnrollment[]
-
-  @@index([startsAt])
-  @@index([trainerId, startsAt])
-  @@map("classes")
-}
-
-// ---------- 16. class_enrollments ----------
-
-model ClassEnrollment {
-  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  classId     String           @map("class_id") @db.Uuid
-  memberId    String           @map("member_id") @db.Uuid
-  status      EnrollmentStatus @default(REGISTERED)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  cancelledAt DateTime?        @map("cancelled_at") @db.Timestamptz(6)
-
-  class  Class  @relation(fields: [classId], references: [id])
-  member Member @relation(fields: [memberId], references: [id])
-
-  @@index([memberId])
-  @@map("class_enrollments")
-}
-
 // ---------- 17. notifications ----------
 
 model Notification {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
-  // PAYMENT_SUCCESS, APPOINTMENT_PROPOSED, SUBSCRIPTION_EXPIRING, ... (xem openapi)
+  // PAYMENT_SUCCESS, APPOINTMENT_REQUESTED, APPOINTMENT_CONFIRMED, ... (sinh ra từ thao tác)
   type       String
   title      String
   body       String
@@ -519,24 +317,4 @@ model Notification {
 
   @@index([userId, isRead, createdAt])
   @@map("notifications")
-}
-
-// ---------- 18. audit_logs (chỉ INSERT, xem rules.sql) ----------
-
-model AuditLog {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  actorId    String   @map("actor_user_id") @db.Uuid
-  // PACKAGE_UPDATE, SUBSCRIPTION_FREEZE, CASH_CONFIRM, USER_LOCK, USER_ROLE_CHANGE, ...
-  action     String
-  targetType String   @map("target_type")
-  targetId   String   @map("target_id") @db.Uuid
-  before     Json?    @map("data_before") @db.JsonB
-  after      Json?    @map("data_after") @db.JsonB
-  reason     String?
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  actor User @relation(fields: [actorId], references: [id])
-
-  @@index([targetType, targetId, createdAt])
-  @@map("audit_logs")
 }

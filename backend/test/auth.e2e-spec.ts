@@ -43,8 +43,7 @@ describe('Xác thực và hồ sơ (e2e)', () => {
   });
 
   beforeEach(async () => {
-    // TRUNCATE không chạy trigger chặn DELETE của audit_logs, nên xóa sạch được DB test
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
   });
 
   afterAll(async () => {
@@ -221,13 +220,13 @@ describe('Xác thực và hồ sơ (e2e)', () => {
       return `Bearer ${reg.body.accessToken as string}`;
     };
 
-    it('GET /me của MEMBER có qrToken, trainer là null', async () => {
+    it('GET /me của MEMBER có memberCode, trainer là null', async () => {
       const res = await http()
         .get('/api/v1/me')
         .set('Authorization', await tokenOf())
         .expect(200);
       expect(res.body.member).toMatchObject({ memberCode: 'HV000001', hasActiveSubscription: false });
-      expect(res.body.member.qrToken).toEqual(expect.any(String));
+      expect(res.body.member).not.toHaveProperty('qrToken');
       expect(res.body.trainer).toBeNull();
       expect(res.body).not.toHaveProperty('passwordHash');
     });
@@ -291,30 +290,6 @@ describe('Xác thực và hồ sơ (e2e)', () => {
         .send({ trainer: { bio: 'Giới thiệu', experienceYears: 3 } })
         .expect(200);
       expect(res.body.trainer).toMatchObject({ bio: 'Giới thiệu', experienceYears: 3 });
-    });
-  });
-
-  describe('UC15 tạo lại mã QR', () => {
-    it('MEMBER nhận mã mới, mã cũ hết hiệu lực', async () => {
-      const reg = await http().post('/api/v1/auth/register').send(registerBody).expect(201);
-      const token = `Bearer ${reg.body.accessToken as string}`;
-      const before = await prisma.member.findFirstOrThrow();
-      const res = await http().post('/api/v1/me/qr-token/regenerate').set('Authorization', token).expect(200);
-      expect(res.body.qrToken).not.toBe(before.qrToken);
-      const after = await prisma.member.findFirstOrThrow();
-      expect(after.qrToken).toBe(res.body.qrToken);
-    });
-
-    it('vai trò khác thì 403', async () => {
-      const passwordHash = await bcrypt.hash(PASSWORD, 10);
-      await prisma.user.create({
-        data: { phone: '0904444444', fullName: 'Staff', role: 'STAFF', passwordHash },
-      });
-      const session = await login('0904444444').expect(200);
-      await http()
-        .post('/api/v1/me/qr-token/regenerate')
-        .set('Authorization', `Bearer ${session.body.accessToken}`)
-        .expect(403);
     });
   });
 });

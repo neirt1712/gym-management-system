@@ -52,9 +52,7 @@ export class AuthService {
             role: 'MEMBER',
           },
         });
-        await tx.member.create({
-          data: { userId: created.id, memberCode, qrToken: randomBytes(16).toString('hex') },
-        });
+        await tx.member.create({ data: { userId: created.id, memberCode } });
         return created;
       });
     } catch (e) {

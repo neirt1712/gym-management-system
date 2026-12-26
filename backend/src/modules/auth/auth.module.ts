@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { PasswordResetService } from './password-reset.service';
 
 /**
  * Xác thực (7 endpoint): đăng ký, đăng nhập, refresh, đăng xuất, quên/đặt lại/đổi mật khẩu.
@@ -9,6 +8,6 @@ import { PasswordResetService } from './password-reset.service';
  */
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetService],
+  providers: [AuthService],
 })
 export class AuthModule {}
