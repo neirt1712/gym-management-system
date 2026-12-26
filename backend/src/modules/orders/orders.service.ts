@@ -17,7 +17,7 @@ const fieldError = (field: string, message: string): AppError =>
 export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC09. Chỉ tính, không ghi gì vào DB. */
+  /** UC06. Chỉ tính, không ghi gì vào DB. */
   async quote(dto: OrderRequestDto, user: AuthUser) {
     const { pkg, startsOn, endsOn, renewalOf } = await this.prepare(dto, user);
     return {
@@ -36,7 +36,7 @@ export class OrdersService {
     };
   }
 
-  /** UC09. Tạo đơn PENDING, chụp lại điều khoản gói. Hạn trả tiền là hết ngày. */
+  /** UC06. Tạo đơn PENDING, chụp lại điều khoản gói. Hạn trả tiền là hết ngày. */
   async create(dto: OrderRequestDto, user: AuthUser) {
     const { pkg, memberId, startsOn, renewalOf } = await this.prepare(dto, user);
 
@@ -80,7 +80,7 @@ export class OrdersService {
   }
 
   /**
-   * UC14. MEMBER chỉ thấy đơn của mình. STAFF xem đơn mọi ngày (Q24a, Triển tạm chốt Q17c):
+   * UC09. MEMBER chỉ thấy đơn của mình. STAFF xem đơn mọi ngày (Q24a, Triển tạm chốt Q17c):
    * quyết định 19 chỉ giới hạn giao dịch, quầy cần tra đơn chờ trả của hội viên.
    */
   async list(query: ListOrdersQueryDto, user: AuthUser) {
@@ -115,7 +115,7 @@ export class OrdersService {
     };
   }
 
-  /** UC14, UC12. Nguồn duy nhất để FE biết đã thanh toán xong. */
+  /** UC09, UC08. Nguồn duy nhất để FE biết đã thanh toán xong. */
   async get(id: string, user: AuthUser) {
     const order = await this.load(id);
     assertOwnership(user, { memberUserId: order.member.userId });
@@ -123,7 +123,7 @@ export class OrdersService {
     return toOrderResponse(order);
   }
 
-  /** UC09. Hủy lặp trả đơn hiện tại; Staff/Admin hủy hộ phải có lý do. */
+  /** UC06. Hủy lặp trả đơn hiện tại; Staff/Admin hủy hộ phải có lý do. */
   async cancel(id: string, dto: CancelOrderDto, user: AuthUser) {
     const current = await this.load(id);
     assertOwnership(user, { memberUserId: current.member.userId });

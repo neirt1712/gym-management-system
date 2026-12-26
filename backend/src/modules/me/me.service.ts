@@ -21,14 +21,14 @@ const isUniqueViolation = (e: unknown): boolean =>
 export class MeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC05, UC15. */
+  /** UC03. */
   async get(authUser: AuthUser) {
     const user = await this.prisma.user.findUnique({ where: { id: authUser.id }, include: ME_INCLUDE });
     if (!user) throw new AppError('UNAUTHENTICATED');
     return toMeResponse(user);
   }
 
-  /** UC05. Không đổi SĐT, vai trò, trạng thái ở đây; nhóm `trainer` chỉ PT được gửi. */
+  /** UC03. Không đổi SĐT, vai trò, trạng thái ở đây; nhóm `trainer` chỉ PT được gửi. */
   async update(dto: UpdateMeDto, authUser: AuthUser) {
     const { trainer, dob, ...fields } = dto;
     if (isEmptyPatch(dto)) {

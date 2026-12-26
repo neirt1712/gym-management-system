@@ -37,7 +37,7 @@ const periods = (from: string, to: string, groupBy: GroupBy): string[] => {
 
 const PERIOD_FORMAT: Record<GroupBy, string> = { DAY: 'YYYY-MM-DD', MONTH: 'YYYY-MM', YEAR: 'YYYY' };
 
-/** Báo cáo cho Admin: UC39 doanh thu, UC40 tổng quan và gói sắp hết hạn. Staff không xem (quyết định 19). */
+/** Báo cáo cho Admin: UC20 (tổng quan, doanh thu). Staff không xem (quyết định 19). */
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}

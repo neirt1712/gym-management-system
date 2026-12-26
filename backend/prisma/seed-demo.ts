@@ -3,8 +3,8 @@
  * Chạy: `npm run seed:demo`. Idempotent: id, mã đơn, biên lai, dedup_key cố định nên chạy lại không sinh trùng.
  *
  * Tạo cho buổi demo:
- * - Hội viên 0910000001: gói Gym + gói PT 12 buổi đang hiệu lực (đơn PAID tiền mặt), 3 lịch PT với PT 0900000021
- *   (1 đã tập, 1 đã chốt sắp tới, 1 đang chờ PT trả lời), 1 lượt check-in đã ra, thông báo.
+ * - Hội viên 0910000001: gói Gym + gói PT 12 buổi đang hiệu lực (đơn PAID tiền mặt), 4 lịch PT với PT 0900000021
+ *   (1 đã tập, 1 hôm qua đã chốt chờ PT xác nhận buổi, 1 đã chốt sắp tới, 1 đang chờ PT trả lời), 1 lượt check-in đã ra, thông báo.
  * - Hội viên 0910000002: gói Gym đang hiệu lực, đang trong phòng (lượt chưa check-out).
  * - Hội viên 0910000003: gói Gym còn 5 ngày (để thấy cảnh báo sắp hết hạn khi check-in).
  * - Hội viên 0910000004: gói Gym 12 tháng đang hiệu lực.
@@ -147,6 +147,8 @@ async function main() {
   // ---------- Lịch PT của hội viên An với PT ----------
   const appointments = [
     { n: 1, day: addDays(today, -3), status: 'COMPLETED' as const },
+    // Buổi hôm qua đã chốt nhưng PT chưa xác nhận: dùng để demo UC18 (xác nhận đã tập / vắng mặt)
+    { n: 4, day: addDays(today, -1), status: 'CONFIRMED' as const },
     { n: 2, day: addDays(today, 2), status: 'CONFIRMED' as const },
     { n: 3, day: addDays(today, 4), status: 'PENDING' as const },
   ];
@@ -255,7 +257,7 @@ async function main() {
   }
 
   process.stdout.write(
-    'Seed demo xong: hội viên 0910000001 (Gym + PT, 3 lịch PT), 0910000002 (đang trong phòng), ' +
+    'Seed demo xong: hội viên 0910000001 (Gym + PT, 4 lịch PT), 0910000002 (đang trong phòng), ' +
       '0910000003 (gói sắp hết hạn), 0910000004 (Gym 12 tháng), 0910000005 (chưa có gói).\n',
   );
 }

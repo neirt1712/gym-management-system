@@ -118,7 +118,7 @@ export class AuthService {
     return this.issueSession(user);
   }
 
-  /** UC06. Thu hồi phiên ở thiết bị khác; thiết bị hiện tại nhận phiên mới. */
+  /** UC03. Thu hồi phiên ở thiết bị khác; thiết bị hiện tại nhận phiên mới. */
   async changePassword(dto: ChangePasswordDto, authUser: AuthUser): Promise<IssuedSession> {
     const user = await this.prisma.user.findUnique({ where: { id: authUser.id } });
     if (!user) throw new AppError('UNAUTHENTICATED');
@@ -140,13 +140,9 @@ export class AuthService {
     return this.issueSession(updated);
   }
 
-  /** Hồ sơ tại quầy chưa có mật khẩu thì hướng dẫn kích hoạt, không báo trùng (UC01). */
+  /** UC01 SĐT, email đã dùng (kể cả hồ sơ quầy tạo) thì báo trùng; CR-001 bỏ kích hoạt tài khoản. */
   private async assertContactFree(phone: string, email: string | null): Promise<void> {
-    const byPhone = await this.prisma.user.findUnique({ where: { phone } });
-    if (byPhone) {
-      const notActivated = byPhone.role === 'MEMBER' && !byPhone.passwordHash;
-      throw new AppError(notActivated ? 'ACTIVATION_REQUIRED' : 'PHONE_DUPLICATED');
-    }
+    if (await this.prisma.user.findUnique({ where: { phone } })) throw new AppError('PHONE_DUPLICATED');
     if (email && (await this.prisma.user.findUnique({ where: { email } }))) {
       throw new AppError('EMAIL_DUPLICATED');
     }

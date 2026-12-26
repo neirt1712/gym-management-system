@@ -6,7 +6,7 @@ import { ListPackagesQueryDto } from './dto/list-packages-query.dto';
 import { UpdatePackageDto } from './dto/update-package.dto';
 import { PackagesService } from './packages.service';
 
-/** Gói tập: UC07 (xem, tìm, lọc), UC08 (Admin thêm, sửa, ngừng bán). */
+/** Gói tập: UC04 (xem, tìm, lọc), UC05 (Admin thêm, sửa, ngừng bán). */
 @Controller('packages')
 export class PackagesController {
   constructor(private readonly packages: PackagesService) {}

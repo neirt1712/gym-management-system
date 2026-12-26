@@ -223,7 +223,7 @@ describe('Check-in (e2e)', () => {
     });
   });
 
-  describe('UC18 GET /check-ins', () => {
+  describe('UC11 GET /check-ins', () => {
     it('Staff xem người đang trong phòng (present=true), mới nhất trước', async () => {
       const res = await http()
         .get('/api/v1/check-ins?present=true')
@@ -257,7 +257,7 @@ describe('Check-in (e2e)', () => {
     });
   });
 
-  describe('UC17 POST /check-ins/{id}/checkout', () => {
+  describe('UC11 POST /check-ins/{id}/checkout', () => {
     it('hội viên tự check-out: SELF; gửi lặp trả lượt hiện tại', async () => {
       const open = await prisma.checkIn.findFirstOrThrow({ where: { memberId: people.an.memberId } });
       const res = await http()

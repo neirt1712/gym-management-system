@@ -37,7 +37,7 @@ const checkSessions = (
 export class PackagesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC07. Khách, hội viên chỉ thấy gói ACTIVE; Admin thấy mọi trạng thái và lọc được theo status. */
+  /** UC04. Khách, hội viên chỉ thấy gói ACTIVE; Admin thấy mọi trạng thái và lọc được theo status. */
   async list(query: ListPackagesQueryDto, user?: AuthUser) {
     const isAdmin = user?.role === 'ADMIN';
     const where: Prisma.PackageWhereInput = {
@@ -74,7 +74,7 @@ export class PackagesService {
     };
   }
 
-  /** UC07. Ai cũng xem được, kể cả gói ngừng bán (để mở lại link cũ). */
+  /** UC04. Ai cũng xem được, kể cả gói ngừng bán (để mở lại link cũ). */
   async get(id: string): Promise<PackageResponse> {
     if (!isUUID(id)) throw new AppError('NOT_FOUND');
     const pkg = await this.prisma.package.findUnique({ where: { id } });
@@ -105,7 +105,7 @@ export class PackagesService {
   }
 
   /**
-   * UC08. Chỉ đổi field được gửi; không đổi được type.
+   * UC05. Chỉ đổi field được gửi; không đổi được type.
    * Đơn và gói hội viên đã có không đổi vì đã chụp điều khoản lúc mua (domain.md).
    */
   async update(id: string, dto: UpdatePackageDto): Promise<PackageResponse> {

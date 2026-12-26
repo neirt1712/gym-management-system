@@ -186,7 +186,7 @@ describe('Báo cáo (e2e)', () => {
 
   const OCT = 'from=2026-10-01&to=2026-10-31';
 
-  describe('UC40 GET /reports/overview', () => {
+  describe('UC20 GET /reports/overview', () => {
     it('tháng 10: hội viên mới theo đơn PAID đầu tiên, check-in trong kỳ, gói bán chạy; hội viên và gói sắp hết hạn tính theo hôm nay', async () => {
       const res = await http()
         .get(`/api/v1/reports/overview?${OCT}`)
@@ -218,7 +218,7 @@ describe('Báo cáo (e2e)', () => {
     });
   });
 
-  describe('UC39 GET /reports/revenue', () => {
+  describe('UC20 GET /reports/revenue', () => {
     it('theo ngày: đủ 31 kỳ, kỳ trống là 0, tính theo ngày giờ VN, bỏ payment thất bại', async () => {
       const res = await http()
         .get(`/api/v1/reports/revenue?${OCT}`)

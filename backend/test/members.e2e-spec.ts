@@ -174,7 +174,7 @@ describe('Hội viên (e2e)', () => {
     await app.close();
   });
 
-  describe('UC19 GET /members', () => {
+  describe('UC12 GET /members', () => {
     it('Staff thấy mọi hội viên, tạo mới nhất trước', async () => {
       const res = await http().get('/api/v1/members').set('Authorization', staff()).expect(200);
       expect(res.body.data.map((m: { memberCode: string }) => m.memberCode)).toEqual([
@@ -250,7 +250,7 @@ describe('Hội viên (e2e)', () => {
     });
   });
 
-  describe('UC19 GET /members/{id}', () => {
+  describe('UC12 GET /members/{id}', () => {
     it('kèm gói và số buổi tính từ lịch, kèm lượt đang trong phòng', async () => {
       const res = await http().get(`/api/v1/members/${ID.an}`).set('Authorization', staff()).expect(200);
       expect(res.body.subscriptions).toEqual([
@@ -282,7 +282,7 @@ describe('Hội viên (e2e)', () => {
     });
   });
 
-  describe('UC20 POST /members', () => {
+  describe('UC13 POST /members', () => {
     it('UC13 Staff tạo hội viên kèm mật khẩu ban đầu, mã HV tăng dần, đăng nhập được ngay', async () => {
       const res = await http()
         .post('/api/v1/members')
@@ -390,7 +390,7 @@ describe('Hội viên (e2e)', () => {
     });
   });
 
-  describe('UC20 PATCH /members/{id}', () => {
+  describe('UC13 PATCH /members/{id}', () => {
     it('Staff đổi SĐT và xóa email', async () => {
       const res = await http()
         .patch(`/api/v1/members/${ID.binh}`)

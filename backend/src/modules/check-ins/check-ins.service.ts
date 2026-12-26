@@ -47,7 +47,7 @@ const toCheckInResponse = (c: CheckInRow, today: Date = vnToday()) => {
     checkedOutAt: c.checkedOutAt ? toVnDateTime(c.checkedOutAt) : null,
     checkoutType: c.checkoutType,
     checkedInBy: { id: c.staff.id, fullName: c.staff.fullName },
-    // UC16: còn 7 ngày trở xuống thì FE cảnh báo sắp hết hạn
+    // UC10: còn 7 ngày trở xuống thì FE cảnh báo sắp hết hạn
     expiringSoon: left <= BUSINESS.jobs.expiringSubscriptionNoticeDays,
   };
 };
@@ -100,7 +100,7 @@ export class CheckInsService {
   }
 
   /**
-   * UC17. MEMBER chỉ lượt của mình (của người khác: 404), checkoutType SELF; STAFF, ADMIN: STAFF.
+   * UC11. MEMBER chỉ lượt của mình (của người khác: 404), checkoutType SELF; STAFF, ADMIN: STAFF.
    * Gửi lặp khi đã check-out: trả lượt hiện tại.
    */
   async checkout(id: string, user: AuthUser) {
@@ -119,7 +119,7 @@ export class CheckInsService {
     return toCheckInResponse(row);
   }
 
-  /** UC18. MEMBER chỉ của mình; STAFF, ADMIN lọc memberId. present=true: người đang trong phòng. Mới nhất trước. */
+  /** UC10, UC11. MEMBER chỉ của mình; STAFF, ADMIN lọc memberId. present=true: người đang trong phòng. Mới nhất trước. */
   async list(query: ListCheckInsQueryDto, user: AuthUser) {
     const conditions: Prisma.CheckInWhereInput[] = [];
     if (user.role === 'MEMBER') {

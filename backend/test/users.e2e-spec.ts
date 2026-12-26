@@ -111,7 +111,7 @@ describe('Tài khoản (e2e)', () => {
     await app.close();
   });
 
-  describe('UC31 GET /users', () => {
+  describe('UC19 GET /users', () => {
     it('Admin thấy mọi vai trò, mới nhất trước, có meta và hồ sơ PT', async () => {
       const res = await http().get('/api/v1/users').set('Authorization', admin()).expect(200);
       expect(res.body.meta).toEqual({ page: 1, pageSize: 20, total: 5, totalPages: 1 });
@@ -158,7 +158,7 @@ describe('Tài khoản (e2e)', () => {
     });
   });
 
-  describe('UC31 GET /users/{id}', () => {
+  describe('UC19 GET /users/{id}', () => {
     it('Admin xem chi tiết Staff', async () => {
       const res = await http().get(`/api/v1/users/${ID.staff}`).set('Authorization', admin()).expect(200);
       expect(res.body).toMatchObject({ id: ID.staff, role: 'STAFF', shift: 'Ca sáng', trainer: null });
@@ -175,7 +175,7 @@ describe('Tài khoản (e2e)', () => {
     });
   });
 
-  describe('UC32 POST /users', () => {
+  describe('UC19 POST /users', () => {
     it('tạo PT kèm hồ sơ, mật khẩu được băm', async () => {
       const res = await http()
         .post('/api/v1/users')
@@ -271,7 +271,7 @@ describe('Tài khoản (e2e)', () => {
     });
   });
 
-  describe('UC33 PATCH /users/{id}', () => {
+  describe('UC19 PATCH /users/{id}', () => {
     it('đổi tên và ca của Staff', async () => {
       const res = await http()
         .patch(`/api/v1/users/${ID.staff}`)
@@ -318,7 +318,7 @@ describe('Tài khoản (e2e)', () => {
     });
   });
 
-  describe('UC34 PATCH /users/{id}/status', () => {
+  describe('UC19 PATCH /users/{id}/status', () => {
     it('khóa: tăng token_version; mở lại không tăng', async () => {
       const res = await http()
         .patch(`/api/v1/users/${ID.staff}/status`)

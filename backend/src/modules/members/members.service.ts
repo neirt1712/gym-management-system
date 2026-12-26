@@ -37,7 +37,7 @@ export class MembersService {
     };
   }
 
-  /** UC19, UC28. Tìm theo tên không dấu, SĐT hoặc mã; tạo mới nhất trước. */
+  /** UC12. Tìm theo tên không dấu, SĐT hoặc mã; tạo mới nhất trước. */
   async list(query: ListMembersQueryDto, user: AuthUser) {
     const conditions: Prisma.MemberWhereInput[] = [this.scopeFor(user)];
 

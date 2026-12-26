@@ -168,7 +168,7 @@ describe('PT (e2e)', () => {
     await app.close();
   });
 
-  describe('UC21 GET /trainers', () => {
+  describe('UC14 GET /trainers', () => {
     it('khách chỉ thấy PT ACTIVE, không có SĐT, email', async () => {
       const res = await http().get('/api/v1/trainers').expect(200);
       expect(res.body.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
@@ -216,7 +216,7 @@ describe('PT (e2e)', () => {
     });
   });
 
-  describe('UC21 GET /trainers/{id}', () => {
+  describe('UC14 GET /trainers/{id}', () => {
     it('xem được cả hồ sơ INACTIVE', async () => {
       const res = await http().get(`/api/v1/trainers/${ID.dung}`).expect(200);
       expect(res.body).toMatchObject({ id: ID.dung, status: 'INACTIVE', fullName: 'Phạm Dũng' });
@@ -230,7 +230,7 @@ describe('PT (e2e)', () => {
     });
   });
 
-  describe('UC33 PATCH /trainers/{id}', () => {
+  describe('UC19 PATCH /trainers/{id}', () => {
     it('Admin sửa tên (lưu ở users) và chuyên môn', async () => {
       const res = await http()
         .patch(`/api/v1/trainers/${ID.dung}`)

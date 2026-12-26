@@ -111,7 +111,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
     await app.close();
   });
 
-  describe('UC09 báo giá và tạo đơn', () => {
+  describe('UC06 báo giá và tạo đơn', () => {
     it('báo giá không ghi gì vào DB', async () => {
       const res = await http()
         .post('/api/v1/orders/quote')
@@ -227,7 +227,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
     });
   });
 
-  describe('UC13 tiền mặt', () => {
+  describe('UC08 tiền mặt', () => {
     it('xác nhận tạo cùng lúc đơn PAID, biên lai, gói ACTIVE, thông báo', async () => {
       const orderId = await createOrder();
       const payment = await pendingPayment(orderId);
@@ -291,7 +291,7 @@ describe('Đơn hàng, thanh toán, gói hội viên (e2e)', () => {
     });
   });
 
-  describe('UC14 lịch sử và UC10 gói của tôi', () => {
+  describe('UC09 lịch sử và UC07 gói của tôi', () => {
     const buy = async () => {
       const orderId = await createOrder();
       const payment = await pendingPayment(orderId);

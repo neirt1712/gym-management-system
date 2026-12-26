@@ -80,10 +80,10 @@ describe('Xác thực và hồ sơ (e2e)', () => {
       expect(res.body.error.code).toBe('EMAIL_DUPLICATED');
     });
 
-    it('hồ sơ tại quầy chưa kích hoạt thì ACTIVATION_REQUIRED', async () => {
+    it('SĐT đã có hồ sơ tạo tại quầy thì PHONE_DUPLICATED (CR-001 bỏ kích hoạt)', async () => {
       await prisma.user.create({ data: { phone: registerBody.phone, fullName: 'Tại quầy', role: 'MEMBER' } });
       const res = await http().post('/api/v1/auth/register').send(registerBody).expect(409);
-      expect(res.body.error.code).toBe('ACTIVATION_REQUIRED');
+      expect(res.body.error.code).toBe('PHONE_DUPLICATED');
     });
 
     it('mật khẩu ngắn thì VALIDATION_ERROR', async () => {
@@ -170,7 +170,7 @@ describe('Xác thực và hồ sơ (e2e)', () => {
         .expect(401);
     });
 
-    it('UC03 đăng xuất xóa cookie; chưa đăng nhập thì 401', async () => {
+    it('UC02 đăng xuất xóa cookie; chưa đăng nhập thì 401', async () => {
       const reg = await http().post('/api/v1/auth/register').send(registerBody).expect(201);
       const res = await http()
         .post('/api/v1/auth/logout')
@@ -188,7 +188,7 @@ describe('Xác thực và hồ sơ (e2e)', () => {
     });
   });
 
-  describe('UC06 đổi mật khẩu', () => {
+  describe('UC03 đổi mật khẩu', () => {
     it('thu hồi phiên cũ, thiết bị hiện tại nhận phiên mới', async () => {
       const reg = await http().post('/api/v1/auth/register').send(registerBody).expect(201);
       const res = await http()
@@ -214,7 +214,7 @@ describe('Xác thực và hồ sơ (e2e)', () => {
     });
   });
 
-  describe('UC05 hồ sơ', () => {
+  describe('UC03 hồ sơ', () => {
     const tokenOf = async (): Promise<string> => {
       const reg = await http().post('/api/v1/auth/register').send(registerBody).expect(201);
       return `Bearer ${reg.body.accessToken as string}`;

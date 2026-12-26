@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/http/request-context';
 import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UpdateUserStatusDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 
-/** Tài khoản: UC31 (xem, tìm), UC32 (tạo Staff/PT), UC33 (sửa), UC34 (khóa/mở), UC35 (đổi vai trò). */
+/** Tài khoản: UC19 (xem, tìm, tạo Staff/PT, sửa, khóa/mở). */
 @Controller('users')
 @Roles('ADMIN')
 export class UsersController {

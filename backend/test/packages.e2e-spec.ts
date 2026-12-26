@@ -118,7 +118,7 @@ describe('Gói tập (e2e)', () => {
     await app.close();
   });
 
-  describe('UC07 GET /packages', () => {
+  describe('UC04 GET /packages', () => {
     it('khách chỉ thấy gói ACTIVE, giá tăng dần, có meta', async () => {
       const res = await http().get('/api/v1/packages').expect(200);
       expect(res.body.data.map((p: { price: number }) => p.price)).toEqual([300000, 800000, 3600000]);
@@ -204,7 +204,7 @@ describe('Gói tập (e2e)', () => {
     });
   });
 
-  describe('UC07 GET /packages/{id}', () => {
+  describe('UC04 GET /packages/{id}', () => {
     it('khách xem được cả gói ngừng bán', async () => {
       const pkg = await prisma.package.findFirstOrThrow({ where: { status: 'INACTIVE' } });
       const res = await http().get(`/api/v1/packages/${pkg.id}`).expect(200);
@@ -218,7 +218,7 @@ describe('Gói tập (e2e)', () => {
     });
   });
 
-  describe('UC08 POST /packages', () => {
+  describe('UC05 POST /packages', () => {
     it('Admin tạo gói PT, gói mới ACTIVE, có audit', async () => {
       const res = await http()
         .post('/api/v1/packages')
@@ -258,7 +258,7 @@ describe('Gói tập (e2e)', () => {
     });
   });
 
-  describe('UC08 PATCH /packages/{id}', () => {
+  describe('UC05 PATCH /packages/{id}', () => {
     it('Admin sửa giá, ngừng bán; audit ghi trước và sau', async () => {
       const pkg = await prisma.package.findFirstOrThrow({ where: { name: 'Gym 1 tháng' } });
       const res = await http()

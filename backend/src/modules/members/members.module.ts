@@ -3,8 +3,9 @@ import { MembersController } from './members.controller';
 import { MembersService } from './members.service';
 
 /**
- * Hội viên (4 endpoint + đặt lại mật khẩu tại quầy theo Q15).
- * UC: UC04, UC19, UC20, UC28 · Người làm: Hồng Anh, Triển (gộp từ 23/11). Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
+ * Hội viên (4 endpoint): tìm, thêm tại quầy (kèm mật khẩu), xem, sửa.
+ * UC12–UC13 · Người làm: Hồng Anh, Triển.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [MembersController],
