@@ -1,73 +1,65 @@
-# Kịch bản demo theo vai trò
+# Kịch bản demo theo vai trò (bản 20 UC)
 
-- **Người viết:** Sơn (FE Lead), cùng Claude, ngày 17/12/2026.
-- **Dữ liệu:** backend chạy theo `INSTALL.md`, đã chạy `npm run seed` và `npm run seed:demo` (dữ liệu tả ở đầu `backend/prisma/seed-demo.ts`). Mật khẩu mọi tài khoản là `SEED_DEFAULT_PASSWORD` trong `backend/.env`.
-- **Trước buổi demo:** chạy lại `seed:demo` (hoặc script đặt lại dữ liệu demo của Triển) để dữ liệu về đúng trạng thái dưới đây. Frontend đặt `VITE_AUTH_MODE=http`. Mở sẵn MailHog `http://localhost:8025`.
-- **Thời lượng:** khoảng 15 phút, 5 phần. Mỗi phần một người điều khiển, một cửa sổ trình duyệt riêng (hoặc cửa sổ ẩn danh) để giữ phiên của từng vai trò.
-- Đây là kịch bản dự kiến, **chưa đi thử hết trên backend thật**. Huy Trường hoặc Triển chạy thử một lượt trước, sửa bước nào lệch với dữ liệu.
+- **Người viết:** Sơn (FE Lead), cùng Claude. Viết lại ngày 26/12/2026 theo bản rút gọn 20 UC (`docs/handoff/rut-gon-20uc.md`).
+- **Dữ liệu:** đã chạy `npm run seed` và `npm run seed:demo` trong `backend/` (dữ liệu tả ở đầu `backend/prisma/seed-demo.ts`). Mật khẩu mọi tài khoản mẫu là `SEED_DEFAULT_PASSWORD` trong `backend/.env` (script `chay-demo.bat` đặt sẵn là `Demo@123`).
+- **Máy khác chạy demo:** cài Node.js 20+ và Docker Desktop (hoặc PostgreSQL 16), clone repo, bấm đúp `chay-demo.bat` ở thư mục gốc. Script tự tạo `backend/.env`, tạo bảng, nạp dữ liệu, bật backend và frontend rồi mở trình duyệt.
+- **Trước buổi demo:** dữ liệu demo nên mới nạp (DB sạch). `seed:demo` chạy lại không nhân đôi nhưng không trả các bản ghi đã đổi về như cũ. Frontend đặt `VITE_AUTH_MODE=http`.
+- **Thời lượng:** khoảng 10 phút, 4 phần. Mỗi vai trò một cửa sổ trình duyệt riêng (hoặc cửa sổ ẩn danh) để giữ phiên đăng nhập.
+- **Không còn trong bản 20 UC:** VNPay, mã QR và camera, bảo lưu, quên mật khẩu qua email, đề xuất giờ khác, khung giờ rảnh của PT, kế hoạch và ghi chú tập, lớp học, xuất Excel, gửi thông báo hàng loạt.
 
 ## Tài khoản dùng trong demo
 
-| Vai trò | SĐT | Có sẵn gì (seed demo) |
+| Vai trò | SĐT | Có sẵn gì |
 | --- | --- | --- |
 | Quản trị | `0900000001` | |
 | Quầy | `0900000011` | |
-| PT | `0900000021` | Khung giờ rảnh 18:00–21:00, 4 tuần tới; kế hoạch tập và 2 ghi chú cho hội viên `0910000001` |
-| PT Yoga | `0900000023` | 3 lớp sắp tới, 1 lớp đã hủy |
-| Hội viên An | `0910000001` | Gói Gym + PT 12 buổi; 3 lịch PT (1 đã tập, 1 đã chốt, 1 chờ PT trả lời) |
-| Hội viên Bình | `0910000002` | Đang trong phòng (chưa check-out) |
-| Hội viên Chi | `0910000003` | Gói Gym còn 5 ngày |
-| Hội viên Dung | `0910000004` | Gói 12 tháng kèm lớp, đã đăng ký 2 lớp |
-| Hội viên Em | `0910000005` | Gói đang bảo lưu 10 ngày |
+| PT Tăng Cơ | `0900000021` | 4 lịch với hội viên `0910000001` |
+| Hội viên Trần Thị Bình | `0910000001` | Gói Gym và gói PT 12 buổi. 4 lịch PT: 1 đã tập (3 ngày trước), 1 hôm qua đã chốt nhưng PT chưa xác nhận, 1 đã chốt (2 ngày tới), 1 chờ PT đồng ý (4 ngày tới) |
+| Hội viên Lê Minh Chi | `0910000002` | Đang trong phòng tập (chưa check-out) |
+| Hội viên Phạm Thu Dũng | `0910000003` | Gói Gym còn 5 ngày |
+| Hội viên Hoàng Đức Giang | `0910000004` | Gói Gym 12 tháng |
+| Hội viên Vũ Ngọc Hà | `0910000005` | Chưa có gói (khách hàng) |
 
-## Phần 1. Khách và mua gói (UC01, UC07, UC09, UC12–UC14), khoảng 4 phút
+## Phần 1. Khách mua gói, trả tiền mặt (UC01, UC04, UC06–UC09), khoảng 3 phút
 
-1. Mở `http://localhost:5173`: tự chuyển sang **Danh mục gói**. Lọc theo loại Gym/PT, mức giá, thời hạn. Tick **So sánh** ở 2 gói → bấm **So sánh** để xem cạnh nhau. Bấm tên gói để mở trang chi tiết.
-2. **Đăng ký** tài khoản mới (SĐT chưa dùng, bỏ trống email). Vào thẳng trang hội viên, thấy "Bạn chưa có gói nào".
-3. Chọn gói Gym 1 tháng → **Mua gói**: chọn ngày bắt đầu, ngày kết thúc do BE tính → chọn **Tiền mặt** → mở đơn, thấy "Chờ thanh toán tại quầy".
-4. Cửa sổ quầy (`0900000011`): **Thanh toán** → thấy đơn vừa tạo → **Thu tiền**, nhập đúng số tiền. Nhập sai một lần trước để thấy báo lệch.
-5. Quay lại cửa sổ hội viên: đơn thành **Đã thanh toán**, có số biên lai, nút in; trang Tổng quan có gói và mã QR.
-6. (Nếu có mạng và cấu hình VNPay) mua thêm một gói bằng VNPay sandbox: trang kết quả tự đọc trạng thái đơn, không tự báo đã trả.
+1. Mở `http://localhost:5173`: tự chuyển sang **Danh mục gói**. Lọc theo loại Gym hoặc PT, khoảng giá. Bấm tên một gói để xem chi tiết (UC04).
+2. **Đăng ký** tài khoản mới, bỏ trống email (UC01). Vào thẳng trang hội viên, thấy chưa có gói.
+3. Chọn gói **Gym 1 tháng** → **Mua gói**: chọn ngày bắt đầu, ngày kết thúc do backend tính → **Tạo đơn** → thấy "Đã tạo đơn" → **Xem đơn**: đơn chờ thanh toán, có hạn trả tiền, câu hướng dẫn "Ra quầy, đọc số điện thoại để trả tiền mặt trước hạn" (UC06).
+4. Cửa sổ quầy (`0900000011`) → **Thanh toán** → thấy đơn vừa tạo → **Thu tiền**. Nhập sai số tiền một lần để thấy báo lệch, rồi nhập đúng (UC08).
+5. Quay lại cửa sổ hội viên: đơn thành **Đã thanh toán**, có số biên lai và nút in (UC09). **Tổng quan** đã có gói đang hiệu lực (UC07).
 
-## Phần 2. Quầy (UC11, UC16–UC20, Q15), khoảng 3 phút
+Điểm để giải thích: gói hội viên chỉ sinh ra khi quầy xác nhận tiền; đơn chụp lại giá và thời hạn lúc mua.
 
-1. **Check-in** bằng SĐT `0910000003`: check-in thành công, kèm cảnh báo gói sắp hết hạn. (Máy có camera) bấm **Quét bằng camera**, đưa mã QR của hội viên lên.
-2. Check-in `0910000002`: bị chặn vì đang trong phòng → **Check-out** rồi check-in lại.
-3. **Hội viên** → tìm `0910000001` → chi tiết: gói Gym đang hiệu lực → **Bảo lưu** 7 ngày: bị chặn vì gói PT còn lịch sắp tới (thông báo đếm số lịch vướng). Thử bảo lưu gói Gym của một hội viên khác không có lịch PT để thấy thành công.
-4. Tìm `0910000005` → gói đang bảo lưu → **Mở lại gói** (xác nhận).
-5. **Thêm hội viên** tại quầy (không email) → trong chi tiết bấm **Kích hoạt tài khoản**, khách tự gõ mật khẩu → đăng nhập được bằng tài khoản đó.
-6. Trong chi tiết hội viên: **Sửa hồ sơ** (đổi SĐT), xem **Lịch sử ra vào** và **Lịch PT sắp tới**; bấm **Đặt lịch PT hộ** cho An.
-7. Hội viên `0910000002` → **Tổng quan**: thấy "Bạn đang trong phòng" → **Check-out**.
+## Phần 2. Quầy (UC10–UC13), khoảng 2 phút
 
-## Phần 3. Lịch PT và theo dõi tập (UC22–UC30), khoảng 4 phút
+1. **Check-in** bằng SĐT `0910000003`: thành công, kèm cảnh báo gói sắp hết hạn (UC10).
+2. Check-in `0910000002`: bị chặn vì đang trong phòng → **Check-out** rồi check-in lại (UC11).
+3. **Hội viên** → tìm `0910000005` → mở chi tiết: chưa có gói → **Mua gói hộ** → chọn gói → **Tạo đơn** → **Thu tiền ngay** (UC12, UC06, UC08).
+4. **Thêm hội viên**: nhập họ tên, SĐT, **mật khẩu ban đầu** → khách đăng nhập được ngay bằng SĐT và mật khẩu đó. Trong chi tiết, **Sửa hồ sơ** đổi tên (UC13).
+5. Hội viên `0910000002` đăng nhập → **Tổng quan**: thấy đang trong phòng → **Check-out** tự làm (UC11).
 
-1. Hội viên An (`0910000001`) → **Lịch tập**: thấy 3 lịch với trạng thái khác nhau; mở tab **Theo tuần** → **Đặt lịch** với PT `0900000021` trong khung 18:00–21:00.
-2. PT (`0900000021`) → **Lịch tập** → mở lịch vừa đặt → **Đề xuất giờ khác** (nút hiện theo `allowedActions`).
-3. Hội viên → đồng ý đề xuất → lịch thành **Đã chốt**. Chuông thông báo của hai bên có tin mới (biểu tượng theo loại).
-4. (Tùy chọn) mở cùng một lịch ở hai cửa sổ, bấm ở cửa sổ cũ sau khi cửa sổ kia đã đổi lịch: màn báo lịch đã thay đổi và tự tải lại (`STALE_VERSION`).
-5. PT → **Hội viên phụ trách** → An: thấy "Còn x/12 buổi" → mở kế hoạch tập → **Ghi chú**, chọn kế hoạch, nhập tiến độ 40% → tiến độ kế hoạch cập nhật.
-6. Hội viên An → **Kế hoạch tập**: thấy kế hoạch và ghi chú vừa thêm, không có nút sửa.
+## Phần 3. Lịch tập với PT (UC14–UC18), khoảng 3 phút
 
-## Phần 4. Lớp học (UC36–UC38), khoảng 2 phút
+1. Hội viên Bình (`0910000001`) mở `http://localhost:5173/trainers` (link **Huấn luyện viên** ở đầu trang công khai) → mở hồ sơ PT Tăng Cơ (UC14).
+2. **Lịch tập**: thấy 4 lịch với trạng thái khác nhau, có tab **Theo tuần** (UC17). Ở **Tổng quan**, bấm vào gói PT 12 buổi: thấy "Còn x/12 buổi" (UC07).
+3. **Đặt lịch với PT**: chọn gói PT 12 buổi, PT Tăng Cơ, một giờ trong tuần tới → "Đã gửi yêu cầu đặt lịch". Lịch mới ở trạng thái chờ PT đồng ý (UC15).
+4. Cửa sổ PT (`0900000021`) → **Lịch tập** → mở lịch vừa đặt → **Đồng ý** → lịch thành **Đã chốt**. Mở lịch chờ có sẵn (4 ngày tới) → **Từ chối**, nhập lý do (UC16). Các nút hiện theo `allowedActions` từ backend.
+5. PT mở lịch **hôm qua** (đã chốt, đã qua giờ) → **Xác nhận buổi tập** → chọn **Đã tập** hoặc **Vắng mặt** → lưu (UC18). Hội viên mở lại gói PT: số buổi còn lại giảm 1.
+6. Hội viên mở lịch đã chốt sắp tới → **Hủy lịch** (lý do không bắt buộc) → PT thấy lịch bị hủy. Chuông thông báo của hai bên có tin mới (UC16, UC20).
 
-1. Admin → **Lớp học** → **Tạo lớp** (chọn PT Yoga, sức chứa 2, hạn hủy 120 phút).
-2. Hội viên Dung (`0910000004`) → **Lớp học**: đăng ký lớp vừa tạo; lớp "Yoga phục hồi" hiện "Lớp đã đủ chỗ". Sang **Lớp của tôi**, hủy đăng ký một lớp còn trong hạn.
-3. Hội viên An (gói không kèm lớp) đăng ký: bị chặn, báo gói không có quyền lớp học.
-4. Admin → **Xem đăng ký** của lớp → thấy Dung. Quầy (**Lớp học**) và PT Yoga (**Lớp dạy**) cũng xem được, không có nút sửa. Admin **Hủy lớp** → Dung nhận thông báo lớp bị hủy.
+Điểm để giải thích: số buổi không lưu thành cột. Đã tập = COMPLETED + NO_SHOW; còn lại = tổng − đã tập; có thể đặt = còn lại − đang chờ và đã chốt. Không đặt được hai buổi trùng giờ (ràng buộc EXCLUDE trong PostgreSQL).
 
-## Phần 5. Admin (UC08, UC31–UC35, UC39–UC43), khoảng 2 phút
+## Phần 4. Quản trị (UC05, UC19, UC20), khoảng 2 phút
 
-1. **Tổng quan**: 4 số liệu, doanh thu theo ngày/tháng, gói bán chạy, gói sắp hết hạn (thấy Chi). Chọn khoảng ngày → số liệu đổi.
-2. **Xuất Excel** → Doanh thu: tải file, mở cho xem tên cột tiếng Việt.
-3. **Giao dịch**: lọc Tiền mặt + Thành công → thấy đơn ở phần 1 và người thu.
-4. **Gửi thông báo** cho Hội viên → xác nhận → "Đã gửi tới N người nhận" → hội viên thấy tin trong chuông.
-5. **Gói tập**: sửa giá một gói → mở lại đơn cũ của hội viên, giá không đổi (đơn chụp điều khoản lúc mua).
-6. **Hội viên** (Admin dùng chung màn của quầy): tìm `0910000001`, mở chi tiết.
-7. **Tài khoản**: khóa một tài khoản (bắt buộc lý do) → tài khoản đó đăng nhập bị chặn. **Sửa** một tài khoản nhân viên; **Huấn luyện viên** → **Sửa hồ sơ** PT.
-8. (Tùy chọn) thu nhỏ trình duyệt dưới 768px: bảng thành thẻ, nút chính dính đáy màn.
+1. **Tổng quan**: số liệu chính và doanh thu theo ngày; chọn khoảng ngày khác → số liệu đổi theo (UC20).
+2. **Giao dịch**: lọc trạng thái **Thành công** → thấy đơn ở phần 1 và người thu tiền.
+3. **Gói tập**: sửa giá một gói → mở lại đơn cũ ở phần 1, giá không đổi (UC05).
+4. **Tài khoản**: tạo một tài khoản quầy mới. **Khóa** một tài khoản (lý do không bắt buộc) → tài khoản đó đăng nhập bị chặn → **Mở khóa** (UC19). Admin không thấy nút khóa trên tài khoản của chính mình.
+5. **Huấn luyện viên**: sửa hồ sơ PT (chuyên môn, số năm kinh nghiệm).
+6. (Tùy chọn) thu nhỏ trình duyệt dưới 768px: menu thành nút, bảng thành thẻ, nút chính dính đáy màn.
 
 ## Nếu có sự cố
 
 - Không đăng nhập được: kiểm tra backend `http://localhost:3000/api/v1/health` và `VITE_AUTH_MODE=http`.
-- Dữ liệu lệch so với kịch bản: chạy lại `npm run seed:demo` trong `backend/`.
+- Dữ liệu lệch so với kịch bản: chạy lại `npm run seed:demo` trong `backend/`, hoặc tạo DB mới rồi chạy `chay-demo.bat`.
 - Lỗi màn hình: đọc mã yêu cầu (requestId) ở phần chi tiết lỗi, ghi lại để tra log backend.

@@ -62,26 +62,6 @@ CREATE TYPE public."AppointmentStatus" AS ENUM (
 
 
 --
--- Name: AwaitingRole; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."AwaitingRole" AS ENUM (
-    'MEMBER',
-    'TRAINER'
-);
-
-
---
--- Name: CheckInMethod; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."CheckInMethod" AS ENUM (
-    'QR',
-    'PHONE'
-);
-
-
---
 -- Name: CheckoutType; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -93,32 +73,12 @@ CREATE TYPE public."CheckoutType" AS ENUM (
 
 
 --
--- Name: ClassStatus; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."ClassStatus" AS ENUM (
-    'SCHEDULED',
-    'CANCELLED'
-);
-
-
---
 -- Name: DurationUnit; Type: TYPE; Schema: public; Owner: -
 --
 
 CREATE TYPE public."DurationUnit" AS ENUM (
     'DAY',
     'MONTH'
-);
-
-
---
--- Name: EnrollmentStatus; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."EnrollmentStatus" AS ENUM (
-    'REGISTERED',
-    'CANCELLED'
 );
 
 
@@ -155,16 +115,6 @@ CREATE TYPE public."PackageType" AS ENUM (
 
 
 --
--- Name: PaymentMethod; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."PaymentMethod" AS ENUM (
-    'VNPAY',
-    'CASH'
-);
-
-
---
 -- Name: PaymentStatus; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -172,30 +122,6 @@ CREATE TYPE public."PaymentStatus" AS ENUM (
     'PENDING',
     'SUCCESS',
     'FAILED'
-);
-
-
---
--- Name: ProposalKind; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."ProposalKind" AS ENUM (
-    'INITIAL',
-    'COUNTER',
-    'RESCHEDULE',
-    'CANCEL'
-);
-
-
---
--- Name: ProposalStatus; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public."ProposalStatus" AS ENUM (
-    'OPEN',
-    'ACCEPTED',
-    'REJECTED',
-    'SUPERSEDED'
 );
 
 
@@ -217,7 +143,6 @@ CREATE TYPE public."Role" AS ENUM (
 
 CREATE TYPE public."SubscriptionStatus" AS ENUM (
     'ACTIVE',
-    'FROZEN',
     'EXPIRED',
     'CANCELLED'
 );
@@ -244,18 +169,6 @@ CREATE TYPE public."UserStatus" AS ENUM (
 
 
 --
--- Name: audit_logs_block_change(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.audit_logs_block_change() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  RAISE EXCEPTION 'audit_logs chỉ được INSERT';
-END $$;
-
-
---
 -- Name: immutable_unaccent(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -264,26 +177,6 @@ CREATE FUNCTION public.immutable_unaccent(text) RETURNS text
     AS $_$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $_$;
 
 
-
-
---
--- Name: appointment_proposals; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.appointment_proposals (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    appointment_id uuid NOT NULL,
-    kind public."ProposalKind" NOT NULL,
-    proposed_by_user_id uuid NOT NULL,
-    proposed_role public."Role" NOT NULL,
-    starts_at timestamp(6) with time zone,
-    ends_at timestamp(6) with time zone,
-    note text,
-    status public."ProposalStatus" DEFAULT 'OPEN'::public."ProposalStatus" NOT NULL,
-    reject_reason text,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT appointment_proposals_valid_range CHECK ((((kind = 'CANCEL'::public."ProposalKind") AND (starts_at IS NULL) AND (ends_at IS NULL)) OR ((kind <> 'CANCEL'::public."ProposalKind") AND (ends_at > starts_at))))
-);
 
 
 --
@@ -296,31 +189,12 @@ CREATE TABLE public.appointments (
     member_id uuid NOT NULL,
     trainer_id uuid NOT NULL,
     status public."AppointmentStatus" DEFAULT 'PENDING'::public."AppointmentStatus" NOT NULL,
-    awaiting_role public."AwaitingRole",
-    version integer DEFAULT 0 NOT NULL,
     starts_at timestamp(6) with time zone NOT NULL,
     ends_at timestamp(6) with time zone NOT NULL,
     completed_by_user_id uuid,
     completed_at timestamp(6) with time zone,
     note text,
     CONSTRAINT appointments_valid_range CHECK ((ends_at > starts_at))
-);
-
-
---
--- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.audit_logs (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    actor_user_id uuid NOT NULL,
-    action text NOT NULL,
-    target_type text NOT NULL,
-    target_id uuid NOT NULL,
-    data_before jsonb,
-    data_after jsonb,
-    reason text,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 
@@ -332,45 +206,10 @@ CREATE TABLE public.check_ins (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     member_id uuid NOT NULL,
     subscription_id uuid NOT NULL,
-    method public."CheckInMethod" NOT NULL,
     checked_in_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     checked_out_at timestamp(6) with time zone,
     checkout_type public."CheckoutType",
     checked_in_by_user_id uuid NOT NULL
-);
-
-
---
--- Name: class_enrollments; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.class_enrollments (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    class_id uuid NOT NULL,
-    member_id uuid NOT NULL,
-    status public."EnrollmentStatus" DEFAULT 'REGISTERED'::public."EnrollmentStatus" NOT NULL,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    cancelled_at timestamp(6) with time zone
-);
-
-
---
--- Name: classes; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.classes (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    name text NOT NULL,
-    description text,
-    trainer_id uuid NOT NULL,
-    capacity integer NOT NULL,
-    starts_at timestamp(6) with time zone NOT NULL,
-    ends_at timestamp(6) with time zone NOT NULL,
-    cancel_before_minutes integer DEFAULT 120 NOT NULL,
-    status public."ClassStatus" DEFAULT 'SCHEDULED'::public."ClassStatus" NOT NULL,
-    CONSTRAINT classes_cancel_before_nonneg CHECK ((cancel_before_minutes >= 0)),
-    CONSTRAINT classes_capacity_pos CHECK ((capacity > 0)),
-    CONSTRAINT classes_valid_range CHECK ((ends_at > starts_at))
 );
 
 
@@ -381,8 +220,7 @@ CREATE TABLE public.classes (
 CREATE TABLE public.members (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     user_id uuid NOT NULL,
-    member_code text NOT NULL,
-    qr_token text NOT NULL
+    member_code text NOT NULL
 );
 
 
@@ -418,7 +256,6 @@ CREATE TABLE public.orders (
     duration_unit_snapshot public."DurationUnit" NOT NULL,
     total_sessions_snapshot integer,
     session_minutes_snapshot integer,
-    includes_class_snapshot boolean NOT NULL,
     starts_on date NOT NULL,
     total integer NOT NULL,
     status public."OrderStatus" DEFAULT 'PENDING'::public."OrderStatus" NOT NULL,
@@ -445,24 +282,10 @@ CREATE TABLE public.packages (
     duration_unit public."DurationUnit" NOT NULL,
     total_sessions integer,
     session_minutes integer,
-    includes_class boolean DEFAULT false NOT NULL,
     benefits text[] DEFAULT ARRAY[]::text[],
     status public."PackageStatus" DEFAULT 'ACTIVE'::public."PackageStatus" NOT NULL,
     CONSTRAINT packages_price_nonneg CHECK ((price >= 0)),
     CONSTRAINT packages_sessions_by_type CHECK ((((type = 'PT'::public."PackageType") AND (total_sessions > 0)) OR ((type = 'GYM'::public."PackageType") AND (total_sessions IS NULL))))
-);
-
-
---
--- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.password_reset_tokens (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    user_id uuid NOT NULL,
-    token_hash text NOT NULL,
-    expires_at timestamp(6) with time zone NOT NULL,
-    used_at timestamp(6) with time zone
 );
 
 
@@ -473,12 +296,8 @@ CREATE TABLE public.password_reset_tokens (
 CREATE TABLE public.payments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     order_id uuid NOT NULL,
-    method public."PaymentMethod" NOT NULL,
     amount integer NOT NULL,
     status public."PaymentStatus" DEFAULT 'PENDING'::public."PaymentStatus" NOT NULL,
-    merchant_reference text NOT NULL,
-    gateway_transaction_id text,
-    gateway_payload jsonb,
     confirmed_by_user_id uuid,
     paid_at timestamp(6) with time zone,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -498,28 +317,10 @@ CREATE TABLE public.subscriptions (
     package_name text NOT NULL,
     total_sessions integer,
     session_minutes integer,
-    includes_class boolean NOT NULL,
     starts_on date NOT NULL,
     ends_on date NOT NULL,
     status public."SubscriptionStatus" DEFAULT 'ACTIVE'::public."SubscriptionStatus" NOT NULL,
-    freeze_starts_on date,
-    freeze_days integer,
-    freeze_reason text,
-    CONSTRAINT subscriptions_frozen_days_range CHECK (((freeze_days IS NULL) OR ((freeze_days >= 1) AND (freeze_days <= 30)))),
     CONSTRAINT subscriptions_valid_range CHECK ((ends_on >= starts_on))
-);
-
-
---
--- Name: trainer_availabilities; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.trainer_availabilities (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    trainer_id uuid NOT NULL,
-    starts_at timestamp(6) with time zone NOT NULL,
-    ends_at timestamp(6) with time zone NOT NULL,
-    CONSTRAINT trainer_availabilities_valid_range CHECK ((ends_at > starts_at))
 );
 
 
@@ -538,38 +339,6 @@ CREATE TABLE public.trainers (
 
 
 --
--- Name: training_notes; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.training_notes (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    member_id uuid NOT NULL,
-    trainer_id uuid NOT NULL,
-    training_plan_id uuid,
-    content text NOT NULL,
-    progress_percent integer,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT training_notes_progress_range CHECK (((progress_percent IS NULL) OR ((progress_percent >= 0) AND (progress_percent <= 100))))
-);
-
-
---
--- Name: training_plans; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.training_plans (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    member_id uuid NOT NULL,
-    trainer_id uuid NOT NULL,
-    title text NOT NULL,
-    exercises jsonb DEFAULT '[]'::jsonb NOT NULL,
-    progress_percent integer DEFAULT 0 NOT NULL,
-    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT training_plans_progress_range CHECK (((progress_percent >= 0) AND (progress_percent <= 100)))
-);
-
-
---
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -580,7 +349,6 @@ CREATE TABLE public.users (
     password_hash text,
     full_name text NOT NULL,
     date_of_birth date,
-    avatar_url text,
     role public."Role" NOT NULL,
     status public."UserStatus" DEFAULT 'ACTIVE'::public."UserStatus" NOT NULL,
     shift text,
@@ -589,14 +357,6 @@ CREATE TABLE public.users (
     locked_until timestamp(6) with time zone,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-
-
---
--- Name: appointment_proposals appointment_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.appointment_proposals
-    ADD CONSTRAINT appointment_proposals_pkey PRIMARY KEY (id);
 
 
 --
@@ -624,35 +384,11 @@ ALTER TABLE ONLY public.appointments
 
 
 --
--- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.audit_logs
-    ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
-
-
---
 -- Name: check_ins check_ins_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.check_ins
     ADD CONSTRAINT check_ins_pkey PRIMARY KEY (id);
-
-
---
--- Name: class_enrollments class_enrollments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.class_enrollments
-    ADD CONSTRAINT class_enrollments_pkey PRIMARY KEY (id);
-
-
---
--- Name: classes classes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.classes
-    ADD CONSTRAINT classes_pkey PRIMARY KEY (id);
 
 
 --
@@ -688,14 +424,6 @@ ALTER TABLE ONLY public.packages
 
 
 --
--- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_reset_tokens
-    ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);
-
-
---
 -- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -712,22 +440,6 @@ ALTER TABLE ONLY public.subscriptions
 
 
 --
--- Name: trainer_availabilities trainer_availabilities_no_overlap; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trainer_availabilities
-    ADD CONSTRAINT trainer_availabilities_no_overlap EXCLUDE USING gist (trainer_id WITH =, tstzrange(starts_at, ends_at, '[)'::text) WITH &&);
-
-
---
--- Name: trainer_availabilities trainer_availabilities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trainer_availabilities
-    ADD CONSTRAINT trainer_availabilities_pkey PRIMARY KEY (id);
-
-
---
 -- Name: trainers trainers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -736,41 +448,11 @@ ALTER TABLE ONLY public.trainers
 
 
 --
--- Name: training_notes training_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_notes
-    ADD CONSTRAINT training_notes_pkey PRIMARY KEY (id);
-
-
---
--- Name: training_plans training_plans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_plans
-    ADD CONSTRAINT training_plans_pkey PRIMARY KEY (id);
-
-
---
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
-
-
---
--- Name: appointment_proposals_appointment_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX appointment_proposals_appointment_id_created_at_idx ON public.appointment_proposals USING btree (appointment_id, created_at);
-
-
---
--- Name: appointment_proposals_one_open; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX appointment_proposals_one_open ON public.appointment_proposals USING btree (appointment_id) WHERE (status = 'OPEN'::public."ProposalStatus");
 
 
 --
@@ -795,13 +477,6 @@ CREATE INDEX appointments_trainer_id_starts_at_idx ON public.appointments USING 
 
 
 --
--- Name: audit_logs_target_type_target_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX audit_logs_target_type_target_id_created_at_idx ON public.audit_logs USING btree (target_type, target_id, created_at);
-
-
---
 -- Name: check_ins_member_id_checked_in_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -816,45 +491,10 @@ CREATE UNIQUE INDEX check_ins_one_open_per_member ON public.check_ins USING btre
 
 
 --
--- Name: class_enrollments_member_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX class_enrollments_member_id_idx ON public.class_enrollments USING btree (member_id);
-
-
---
--- Name: class_enrollments_one_registered; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX class_enrollments_one_registered ON public.class_enrollments USING btree (class_id, member_id) WHERE (status = 'REGISTERED'::public."EnrollmentStatus");
-
-
---
--- Name: classes_starts_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX classes_starts_at_idx ON public.classes USING btree (starts_at);
-
-
---
--- Name: classes_trainer_id_starts_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX classes_trainer_id_starts_at_idx ON public.classes USING btree (trainer_id, starts_at);
-
-
---
 -- Name: members_member_code_key; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX members_member_code_key ON public.members USING btree (member_code);
-
-
---
--- Name: members_qr_token_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX members_qr_token_key ON public.members USING btree (qr_token);
 
 
 --
@@ -914,34 +554,6 @@ CREATE INDEX orders_status_paid_at_idx ON public.orders USING btree (status, pai
 
 
 --
--- Name: password_reset_tokens_token_hash_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX password_reset_tokens_token_hash_key ON public.password_reset_tokens USING btree (token_hash);
-
-
---
--- Name: password_reset_tokens_user_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX password_reset_tokens_user_id_idx ON public.password_reset_tokens USING btree (user_id);
-
-
---
--- Name: payments_gateway_transaction_id_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX payments_gateway_transaction_id_key ON public.payments USING btree (gateway_transaction_id);
-
-
---
--- Name: payments_merchant_reference_key; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX payments_merchant_reference_key ON public.payments USING btree (merchant_reference);
-
-
---
 -- Name: payments_one_pending_per_order; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -984,31 +596,10 @@ CREATE UNIQUE INDEX subscriptions_order_id_key ON public.subscriptions USING btr
 
 
 --
--- Name: trainer_availabilities_trainer_id_starts_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trainer_availabilities_trainer_id_starts_at_idx ON public.trainer_availabilities USING btree (trainer_id, starts_at);
-
-
---
 -- Name: trainers_user_id_key; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX trainers_user_id_key ON public.trainers USING btree (user_id);
-
-
---
--- Name: training_notes_member_id_created_at_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX training_notes_member_id_created_at_idx ON public.training_notes USING btree (member_id, created_at);
-
-
---
--- Name: training_plans_member_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX training_plans_member_id_idx ON public.training_plans USING btree (member_id);
 
 
 --
@@ -1030,29 +621,6 @@ CREATE INDEX users_full_name_search_idx ON public.users USING gin (public.immuta
 --
 
 CREATE UNIQUE INDEX users_phone_key ON public.users USING btree (phone);
-
-
---
--- Name: audit_logs audit_logs_no_update_delete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER audit_logs_no_update_delete BEFORE DELETE OR UPDATE ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION public.audit_logs_block_change();
-
-
---
--- Name: appointment_proposals appointment_proposals_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.appointment_proposals
-    ADD CONSTRAINT appointment_proposals_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: appointment_proposals appointment_proposals_proposed_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.appointment_proposals
-    ADD CONSTRAINT appointment_proposals_proposed_by_user_id_fkey FOREIGN KEY (proposed_by_user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --
@@ -1088,14 +656,6 @@ ALTER TABLE ONLY public.appointments
 
 
 --
--- Name: audit_logs audit_logs_actor_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.audit_logs
-    ADD CONSTRAINT audit_logs_actor_user_id_fkey FOREIGN KEY (actor_user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
 -- Name: check_ins check_ins_checked_in_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1117,30 +677,6 @@ ALTER TABLE ONLY public.check_ins
 
 ALTER TABLE ONLY public.check_ins
     ADD CONSTRAINT check_ins_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES public.subscriptions(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: class_enrollments class_enrollments_class_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.class_enrollments
-    ADD CONSTRAINT class_enrollments_class_id_fkey FOREIGN KEY (class_id) REFERENCES public.classes(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: class_enrollments class_enrollments_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.class_enrollments
-    ADD CONSTRAINT class_enrollments_member_id_fkey FOREIGN KEY (member_id) REFERENCES public.members(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: classes classes_trainer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.classes
-    ADD CONSTRAINT classes_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.trainers(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --
@@ -1192,14 +728,6 @@ ALTER TABLE ONLY public.orders
 
 
 --
--- Name: password_reset_tokens password_reset_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_reset_tokens
-    ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
 -- Name: payments payments_confirmed_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1240,59 +768,11 @@ ALTER TABLE ONLY public.subscriptions
 
 
 --
--- Name: trainer_availabilities trainer_availabilities_trainer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trainer_availabilities
-    ADD CONSTRAINT trainer_availabilities_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.trainers(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
 -- Name: trainers trainers_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.trainers
     ADD CONSTRAINT trainers_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: training_notes training_notes_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_notes
-    ADD CONSTRAINT training_notes_member_id_fkey FOREIGN KEY (member_id) REFERENCES public.members(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: training_notes training_notes_trainer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_notes
-    ADD CONSTRAINT training_notes_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.trainers(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: training_notes training_notes_training_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_notes
-    ADD CONSTRAINT training_notes_training_plan_id_fkey FOREIGN KEY (training_plan_id) REFERENCES public.training_plans(id) ON UPDATE CASCADE ON DELETE SET NULL;
-
-
---
--- Name: training_plans training_plans_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_plans
-    ADD CONSTRAINT training_plans_member_id_fkey FOREIGN KEY (member_id) REFERENCES public.members(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- Name: training_plans training_plans_trainer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.training_plans
-    ADD CONSTRAINT training_plans_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.trainers(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 --

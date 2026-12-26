@@ -1,7 +1,7 @@
 # Rút gọn hệ thống còn 20 use case
 
 - **Người viết:** Sơn (FE Lead), cùng Claude, 26/12/2026.
-- **Trạng thái:** Kế hoạch, **chưa làm code**. Chờ duyệt ở `OPEN_QUESTIONS.md` (Q29) và `api-change-requests/CR-001-rut-gon-20uc.md`.
+- **Trạng thái (26/12):** **đã làm xong code** backend, frontend, cơ sở dữ liệu và tài liệu chạy trên nhánh `tsonw11-rut-gon-20uc` (Sơn chỉ huy giai đoạn này, quyết định làm luôn không chờ duyệt). Còn lại phần tài liệu Claude không được sửa: `openapi.yaml` 0.3.0, `error-codes.md`, spec v4 (mục 5, bước 2–3).
 - **Vì sao:** 44 UC và 18 bảng quá sức một nhóm sinh viên năm 3 để giải thích khi bảo vệ. Giữ một câu chuyện liền mạch: đăng ký → mua gói → trả tiền → check-in → tập với PT → báo cáo.
 - **Nguyên tắc:** bỏ hẳn (xóa code, xóa bảng), không chỉ ẩn. Tên field API giữ như cũ ở phần còn lại để FE ít phải sửa.
 
@@ -91,14 +91,14 @@ Hội viên đặt (PENDING) ──PT đồng ý──> CONFIRMED ──PT/Admin
 
 ## 5. Các bước làm
 
-| Bước | Việc | Ai | Phụ thuộc |
+| Bước | Việc | Ai | Trạng thái 26/12 |
 | --- | --- | --- | --- |
-| 1 | Duyệt hướng rút gọn (Q29) | Huy Trường (phạm vi), cả nhóm | |
-| 2 | Duyệt CR-001, sửa `openapi.yaml` sang 0.3.0 | Triển | Bước 1 |
-| 3 | Viết `use-cases-v4.md`, `erd-v4.md`, `api-v4.md`; sửa `decisions.md` | Huy Trường | Bước 1 |
-| 4 | Backend: xóa module, migration xóa bảng và cột, làm lại luồng lịch PT, seed, test | Sơn cùng Claude (Triển review) | Bước 2 |
-| 5 | Frontend: `gen:api`, xóa màn và hook, làm lại màn lịch PT, menu, test | Sơn cùng Claude (Bằng review) | Bước 4 |
-| 6 | Cập nhật `INSTALL.md`, kịch bản demo, ERD và SQL cho báo cáo, Postman | Sơn cùng Claude; Huy Trường (Postman) | Bước 5 |
+| 1 | Duyệt hướng rút gọn (Q29) | Sơn (chỉ huy giai đoạn này) | Xong: Sơn quyết định làm |
+| 2 | Duyệt CR-001, sửa `openapi.yaml` sang 0.3.0, sửa `error-codes.md` | Triển | **Chưa làm** (Claude bị chặn sửa `docs/api/`) |
+| 3 | Viết `use-cases-v4.md`, `erd-v4.md`, `api-v4.md`; sửa `decisions.md` | Huy Trường | **Chưa làm** (Claude bị chặn sửa `docs/spec/`) |
+| 4 | Backend: xóa module, migration xóa bảng và cột, làm lại luồng lịch PT, seed, test | Sơn cùng Claude (Triển review) | Xong: 48 endpoint, unit 37/37, e2e 159/159 |
+| 5 | Frontend: xóa màn và hook, làm lại màn lịch PT, menu, test | Sơn cùng Claude (Bằng review) | Xong: kiểu dữ liệu khai tạm theo CR-001 vì `schema.d.ts` còn sinh từ openapi cũ; chạy `gen:api` sau bước 2 |
+| 6 | Cập nhật `INSTALL.md`, kịch bản demo, ERD và SQL cho báo cáo, Postman | Sơn cùng Claude; Huy Trường (Postman) | Xong, trừ Postman (còn theo 76 API) |
 
 Claude không được sửa `docs/spec/` và `docs/api/` (quyền của repo), nên bước 2 và 3 do Triển và Huy Trường làm, hoặc Sơn sửa tay theo bản nháp trong CR-001.
 
@@ -108,3 +108,11 @@ Claude không được sửa `docs/spec/` và `docs/api/` (quyền của repo), 
 - Xóa bảng làm mất dữ liệu của các tính năng bỏ trên DB local; dữ liệu demo nạp lại bằng seed mới.
 - Báo cáo, slide, test case đang viết theo 44 UC phải sửa theo bảng mục 1.
 - Bản 44 UC còn nguyên ở nhánh `develop` hiện tại và `main`; muốn quay lại thì không merge nhánh rút gọn.
+
+## 7. Kết quả (26/12/2026)
+
+- **Cơ sở dữ liệu:** migration `20261226100000_rut_gon_20_uc` xóa 8 bảng và các cột thừa; còn 10 bảng, 19 khóa ngoại. Sơ đồ `docs/design/erd-gym.png`, SQL `docs/design/gym-schema.sql` (xuất từ PostgreSQL thật).
+- **Backend:** 48 endpoint (gồm `/health`), 3 job nền (gói hết hạn, đơn quá hạn, tự check-out 23:59). Lịch PT không còn `version` và đề xuất: PT đồng ý hoặc từ chối, hủy trước giờ bắt đầu, xác nhận buổi sau giờ kết thúc.
+- **Frontend:** mọi màn chỉ gọi đúng 48 endpoint còn lại; nút lịch PT theo `allowedActions`. Check-in chỉ bằng SĐT, thanh toán chỉ tiền mặt, quầy thêm hội viên kèm mật khẩu ban đầu.
+- **Dữ liệu demo:** thêm một buổi PT hôm qua đã chốt để demo xác nhận buổi tập (UC18). Kịch bản 4 phần: `docs/handoff/kich-ban-demo.md`.
+- **Để lại, chưa gỡ:** thư viện `html5-qrcode` (FE), `exceljs`, `nodemailer` (BE) không còn dùng; gỡ cần chạy lại `npm install` và đổi `package-lock.json`, để Triển và Bằng quyết. `theme/status.ts` (của Bằng) còn nhãn `FROZEN` và nhãn đề xuất, không ảnh hưởng chạy.

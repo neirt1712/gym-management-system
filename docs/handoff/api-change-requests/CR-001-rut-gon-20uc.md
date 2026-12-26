@@ -4,7 +4,7 @@
 - **Endpoint:** nhiều, xem bảng dưới
 - **UC liên quan:** toàn bộ, theo `docs/handoff/rut-gon-20uc.md`
 - **Mức:** Đổi bản chuẩn (bỏ endpoint, đổi use case)
-- **Trạng thái:** Mở · **Người duyệt:** Triển
+- **Trạng thái:** Đã làm code trên nhánh `tsonw11-rut-gon-20uc` theo quyết định của Sơn (26/12); chờ Triển cập nhật `openapi.yaml` 0.3.0 · **Người duyệt:** Triển
 
 ## Hiện tại
 
