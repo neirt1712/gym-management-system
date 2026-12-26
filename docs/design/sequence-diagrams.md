@@ -7,6 +7,11 @@
 
 ## 1. Đăng nhập và giữ phiên (UC02)
 
+![Sơ đồ 1](so-do/tuan-tu-1.png)
+
+<details>
+<summary>Code Mermaid (sửa hình ở đây)</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -47,8 +52,14 @@ sequenceDiagram
         FE-->>U: Báo hết phiên, về trang đăng nhập
     end
 ```
+</details>
 
 ## 2. Mua gói và trả tiền mặt tại quầy (UC06, UC08, UC09)
+
+![Sơ đồ 2](so-do/tuan-tu-2.png)
+
+<details>
+<summary>Code Mermaid (sửa hình ở đây)</summary>
 
 ```mermaid
 sequenceDiagram
@@ -91,12 +102,18 @@ sequenceDiagram
     end
     FE-->>HV: Đã thanh toán, hiện biên lai
 ```
+</details>
 
 - Gói hội viên chỉ sinh ra khi thanh toán SUCCESS, cùng một transaction với đơn PAID, số biên lai và thông báo.
 - Quầy bấm xác nhận hai lần: lần sau trả lại kết quả cũ, không tạo gói lần hai (khóa dòng đơn bằng `FOR UPDATE`).
 - Hết ngày mà chưa trả: job 5 phút một lần chuyển đơn `EXPIRED`, khoản tiền chờ thành `FAILED`.
 
 ## 3. Check-in và check-out (UC10, UC11)
+
+![Sơ đồ 3](so-do/tuan-tu-3.png)
+
+<details>
+<summary>Code Mermaid (sửa hình ở đây)</summary>
 
 ```mermaid
 sequenceDiagram
@@ -133,10 +150,16 @@ sequenceDiagram
         BE->>DB: Job 23:59 đóng mọi lượt còn mở, checkout_type = AUTO
     end
 ```
+</details>
 
 - Check-in không trừ buổi PT. Gói PT còn hạn cũng được vào phòng.
 
 ## 4. Đặt lịch PT, PT đồng ý hoặc từ chối (UC15, UC16)
+
+![Sơ đồ 4](so-do/tuan-tu-4.png)
+
+<details>
+<summary>Code Mermaid (sửa hình ở đây)</summary>
 
 ```mermaid
 sequenceDiagram
@@ -178,8 +201,14 @@ sequenceDiagram
         BE-->>FE: 200 lịch REJECTED, buổi đang giữ được nhả
     end
 ```
+</details>
 
 ## 5. Hủy lịch và xác nhận buổi tập (UC16, UC18)
+
+![Sơ đồ 5](so-do/tuan-tu-5.png)
+
+<details>
+<summary>Code Mermaid (sửa hình ở đây)</summary>
 
 ```mermaid
 sequenceDiagram
@@ -216,6 +245,7 @@ sequenceDiagram
     BE-->>FE: sessions {total, used, held, remaining, bookable}
     FE-->>HV: Còn x/12 buổi (đã giảm 1)
 ```
+</details>
 
 - Số buổi không lưu thành cột: đã tập (`used`) = COMPLETED + NO_SHOW; đang giữ (`held`) = PENDING + CONFIRMED; còn lại = tổng − đã tập; có thể đặt = còn lại − đang giữ. Vắng mặt vẫn trừ 1 buổi.
 - Mọi hành động lịch PT đều khóa dòng lịch (`SELECT … FOR UPDATE`) rồi tính lại `allowedActions` trong transaction, nên hai người bấm cùng lúc không làm sai trạng thái.
