@@ -4,7 +4,7 @@
 - **Endpoint:** nhiều, xem bảng dưới
 - **UC liên quan:** toàn bộ, theo `docs/handoff/rut-gon-20uc.md`
 - **Mức:** Đổi bản chuẩn (bỏ endpoint, đổi use case)
-- **Trạng thái:** Đã làm code trên nhánh `tsonw11-rut-gon-20uc` theo quyết định của Sơn (26/12); chờ Triển cập nhật `openapi.yaml` 0.3.0 · **Người duyệt:** Triển
+- **Trạng thái:** Đã duyệt, đã cập nhật `openapi.yaml` 0.3.0 (26/12, nhánh `trienw11-openapi-030`) · **Người duyệt:** Triển
 
 ## Hiện tại
 
@@ -71,4 +71,17 @@ Nhóm giao Sơn rút hệ thống còn 20 UC cho vừa sức trình bày (Q29). 
 
 ## Kết luận
 
-(Triển ghi sau khi duyệt; ngày cập nhật `openapi.yaml` lên 0.3.0)
+**Duyệt** (Triển, 26/12/2026). Đã cập nhật `openapi.yaml` lên 0.3.0, `CHANGELOG.md` và `error-codes.md` trên nhánh
+`trienw11-openapi-030`. Đối chiếu bằng script: 48/48 route trong code có trong yaml và ngược lại; Redocly lint hợp lệ.
+
+Khác với đề xuất ở trên:
+
+- Bỏ **14** mã lỗi, không phải 13: thêm `SUBSCRIPTION_NOT_ACTIVE` (chỉ dùng cho bảo lưu, code đã bỏ).
+- Bỏ thêm field cùng lý do: `SessionUser/Member/User/MemberRef/TrainerRef/Trainer.avatarUrl`,
+  `Member.accountActivated`, `Payment.checkoutUrl`, `Receipt.method`, `PaymentSummary.method`.
+- `POST /appointments` chỉ còn MEMBER (code đã vậy); trước đây Staff/Admin đặt hộ được.
+- Sau review PR #44, lịch PT sửa thêm 3 lỗi (commit `955fb95`): PT không đồng ý được lịch `PENDING` đã tới giờ, job
+  10 phút tự từ chối lịch đó; khóa dòng PT khi đặt để không trùng; lý do từ chối/hủy ghi thêm vào `note`. Ghi trong
+  CHANGELOG 0.3.0.
+
+Vẫn lệch tài liệu nguồn: `docs/spec/*-v3.md` còn 44 UC, 18 bảng cho tới khi Huy Trường viết spec v4 (Q29).

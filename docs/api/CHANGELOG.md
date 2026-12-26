@@ -4,6 +4,62 @@
 - **Ai đọc:** Sơn, Bằng (FE), Hồng Anh (BE), Huy Trường (test).
 - Ký hiệu: **Thêm** · **Đổi** (có thể làm hỏng code đang dùng) · **Bỏ**.
 
+## 0.3.0 — 26/12/2026
+
+Rút gọn còn **20 UC, 48 endpoint, 10 bảng** theo CR-001 (`docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md`,
+Q29). Code backend đã làm trước (PR #44); bản này đưa hợp đồng về khớp code. Mã UC trong yaml đổi sang mã mới UC01–UC20
+(`docs/handoff/rut-gon-20uc.md` mục 1). Đã đối chiếu: 48/48 route trong code có trong yaml và ngược lại.
+
+**Bỏ (29 endpoint)**
+- Xác thực, hồ sơ: `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /me/qr-token/regenerate`,
+  `POST /uploads/avatar`.
+- Thanh toán: `POST /orders/{id}/payments`, `GET /payments/vnpay/ipn` (bỏ VNPay, chỉ tiền mặt).
+- Gói hội viên: `POST /subscriptions/{id}/freeze`, `POST /subscriptions/{id}/unfreeze`.
+- Hội viên, PT: `POST /members/{id}/reset-password`, `GET` + `PUT /trainers/{id}/availability`, `GET /trainers/{id}/members`.
+- Lịch PT: `POST /appointments/{id}/proposals`.
+- Theo dõi tập: `/members/{id}/training-notes`, `/members/{id}/training-plans`, `/training-plans/{id}` (mọi method).
+- Tài khoản: `PATCH /users/{id}/role`.
+- Lớp học: `/classes`, `/classes/{id}`, `/classes/{id}/enrollments`, `/classes/{id}/enrollments/me` (mọi method).
+- Báo cáo, thông báo: `GET /reports/expiring-subscriptions`, `GET /reports/export`, `POST /notifications/broadcast`.
+
+**Thêm**
+- `POST /appointments/{id}/cancel` (UC16): hội viên hủy lịch `PENDING`/`CONFIRMED`, PT hủy lịch `CONFIRMED`, chỉ trước giờ
+  bắt đầu (`422 CANCELLATION_WINDOW_PASSED`). Body `{ reason? }`. Không cần bên kia đồng ý.
+- Schema `RejectAppointmentRequest`, `CancelAppointmentRequest`.
+
+**Đổi (làm hỏng code đang dùng)**
+- `POST /orders`: BE tạo luôn 1 payment `PENDING` (tiền mặt) cùng đơn; `expiresAt` là hết ngày tạo đơn.
+  Quầy thu bằng `POST /payments/{id}/confirm-cash` với id payment trong `order.payments`.
+- `POST /members`: thêm `password` **bắt buộc** (8–72 ký tự, mật khẩu ban đầu); hội viên đăng nhập được ngay.
+- `POST /check-ins`: chỉ nhận `{ phone }`; bỏ `qrToken`.
+- `POST /appointments`: chỉ MEMBER (bỏ Staff/Admin đặt hộ); trùng với lịch `PENDING` hoặc `CONFIRMED` của PT hoặc hội viên
+  là `409 SCHEDULE_CONFLICT`; không kiểm khung rảnh.
+- `POST /appointments/{id}/accept`, `/reject`, `/complete`: bỏ `expectedVersion`. Accept không có body; reject chỉ
+  `{ reason }` (bắt buộc, không được chỉ khoảng trắng); complete `{ result, note? }`. Chỉ PT của lịch accept/reject.
+  Sai trạng thái hoặc sai người: `403 FORBIDDEN` kèm `details.allowedActions`.
+- `PATCH /users/{id}/status`: `reason` không bắt buộc.
+- Response `Appointment`: bỏ `awaitingRole`, `version`, `openProposal`; `GET /appointments/{id}` không còn `proposals`
+  (bỏ schema `AppointmentDetail`, `Proposal`). `AppointmentAction` còn `ACCEPT`, `REJECT`, `CANCEL`, `COMPLETE`.
+- Bỏ field: `Package/OrderQuote/OrderTerms/SubscriptionSummary/Subscription.includesClass`, `Subscription.freeze`,
+  `SubscriptionStatus.FROZEN`, `Me.avatarUrl`, `Me.member.qrToken`, `SessionUser.avatarUrl`, `Member.avatarUrl`,
+  `Member.accountActivated`, `User.avatarUrl`, `MemberRef/TrainerRef/Trainer.avatarUrl`, `Payment.method/merchantRef/gatewayTxnId/checkoutUrl`,
+  `PaymentSummary.method`, `Receipt.method`, `CheckIn.method`. Bỏ enum `PaymentMethod`, `CheckInMethod`, `PartyRole`,
+  `ProposalKind`, `ProposalStatus`, `ClassStatus`, `EnrollmentStatus`; bỏ tham số `method` của `GET /payments`.
+- `ErrorCode` bỏ 14 mã: `ACTIVATION_REQUIRED`, `TOKEN_EXPIRED`, `INVALID_FILE`, `INVALID_QR`, `SUBSCRIPTION_FROZEN`,
+  `SUBSCRIPTION_NOT_ACTIVE`, `SUBSCRIPTION_NOT_FROZEN`, `FREEZE_BLOCKED_BY_APPOINTMENTS`, `FREEZE_LIMIT_REACHED`,
+  `STALE_VERSION`, `NO_CLASS_BENEFIT`, `CLASS_FULL`, `CLASS_NOT_OPEN`, `ROLE_CHANGE_NOT_ALLOWED` (khớp `common/errors/codes.ts`).
+- `Notification.type` còn: `PAYMENT_SUCCESS`, `APPOINTMENT_REQUESTED`, `APPOINTMENT_CONFIRMED`, `APPOINTMENT_REJECTED`,
+  `APPOINTMENT_CANCELLED`.
+
+**Đổi hành vi lịch PT (sửa lỗi sau review PR #44, nhánh `trienw11-openapi-030`)**
+- Lịch `PENDING` đã tới giờ bắt đầu: PT không còn `ACCEPT` (chỉ `REJECT`), hội viên không còn `CANCEL`. Job mỗi 10 phút
+  tự chuyển sang `REJECTED`, ghi chú "Lý do từ chối: PT không phản hồi trước giờ tập", nhả buổi và báo hội viên.
+- Từ chối/hủy có lý do: BE **ghi thêm** một dòng `Lý do từ chối: …` / `Lý do hủy: …` vào `note`, không xóa ghi chú cũ.
+- Hai hội viên đặt cùng PT cùng giờ cùng lúc: chỉ một lịch được tạo, người kia nhận `409 SCHEDULE_CONFLICT`.
+
+**FE cần làm:** chạy lại `npm run gen:api`; sửa chỗ còn dùng field đã bỏ (typecheck sẽ chỉ ra). Hiện nút lịch PT theo
+`allowedActions` như cũ, không cần đổi logic.
+
 ## 0.2.3 — 28/11/2026
 
 Backend đủ 76/76 API (nhánh `trienw8-be-con-lai`). Không thêm endpoint, không thêm mã lỗi, không đổi field trả về.

@@ -12,15 +12,16 @@ openapi: 3.1.0
 
 info:
   title: Gym Management API
-  version: 0.2.3
+  version: 0.3.0
   description: |
     Hợp đồng API giữa backend (NestJS) và frontend (React) của hệ thống quản lý phòng gym.
 
-    **Phiên bản 0.2** đủ 16 nhóm, 74 API theo `docs/spec/api-v3.md`, cộng 2 endpoint theo câu hỏi
-    đã chốt (Q6 tạo lại QR, Q15 đặt lại mật khẩu tại quầy). Các câu Q16, Q17, Q20, Q21 đã trả lời 05/11
-    (`docs/handoff/OPEN_QUESTIONS.md`); quy tắc ghi kèm số câu hỏi.
+    **Phiên bản 0.3** là bản rút gọn **20 use case, 48 endpoint, 10 bảng** (CR-001, OPEN_QUESTIONS Q29).
+    Mã UC trong file này là mã mới UC01–UC20 theo `docs/handoff/rut-gon-20uc.md` mục 1; quy tắc còn giữ từ
+    bản cũ ghi kèm số câu hỏi (Q…) hoặc số quyết định.
 
-    Nguồn phạm vi: `docs/spec/api-v3.md`, `use-cases-v3.md`, `erd-v3.md`, `decisions.md`.
+    Nguồn phạm vi: `docs/handoff/rut-gon-20uc.md` cho tới khi có spec v4 (`docs/spec/*-v4.md`, Huy Trường);
+    quyết định nghiệp vụ còn hiệu lực: `docs/spec/decisions.md`.
     Mã lỗi: `docs/api/error-codes.md`. Lịch sử thay đổi: `docs/api/CHANGELOG.md`.
 
     ## Quy ước chung
@@ -86,78 +87,61 @@ security:
 
 tags:
   - name: Xác thực
-    description: Đăng ký, đăng nhập, giữ phiên, quên và đổi mật khẩu (UC01–UC04, UC06).
+    description: Đăng ký, đăng nhập, giữ phiên, đăng xuất, đổi mật khẩu (UC01–UC03).
   - name: Hồ sơ
-    description: Hồ sơ của người đang đăng nhập, ảnh đại diện, mã QR (UC05, UC15).
+    description: Hồ sơ của người đang đăng nhập (UC03).
   - name: Gói
-    description: Gói tập để bán. Khách xem không cần đăng nhập; Admin thêm, sửa, ngừng bán (UC07, UC08).
+    description: Gói tập để bán. Khách xem không cần đăng nhập; Admin thêm, sửa, ngừng bán (UC04, UC05).
   - name: Đơn hàng
     description: |
-      Mua gói hoặc gia hạn (UC09, UC14). Đơn **chụp lại điều khoản gói** lúc tạo; Admin sửa gói sau đó
-      không ảnh hưởng đơn đã có. Gói hội viên chỉ sinh ra khi đơn có thanh toán SUCCESS.
+      Mua gói hoặc gia hạn, tự mua hoặc quầy mua hộ (UC06, UC09). Đơn **chụp lại điều khoản gói** lúc tạo;
+      Admin sửa gói sau đó không ảnh hưởng đơn đã có. Gói hội viên chỉ sinh ra khi thanh toán SUCCESS.
 
-      Trạng thái đơn: `PENDING` (chờ trả) → `PAID` | `CANCELLED` | `EXPIRED` (quá hạn: VNPay 30 phút,
-      tiền mặt hết ngày).
+      Trạng thái đơn: `PENDING` (chờ trả tiền mặt tại quầy) → `PAID` | `CANCELLED` | `EXPIRED` (quá hạn: hết ngày).
   - name: Thanh toán
     description: |
-      VNPay sandbox và tiền mặt (UC12–UC14). Trạng thái: `PENDING` → `SUCCESS` | `FAILED`.
+      Chỉ **tiền mặt tại quầy** (UC08, UC09; CR-001 bỏ VNPay). Trạng thái: `PENDING` → `SUCCESS` | `FAILED`.
 
-      **Luồng VNPay:** tạo payment → FE chuyển sang `checkoutUrl` → VNPay gọi IPN về BE → BE kích hoạt gói →
-      VNPay đưa người dùng về trang kết quả của FE. **FE không tin tham số trên return URL**; luôn gọi
-      `GET /orders/{id}` (lặp mỗi 2–3 giây, tối đa khoảng 1 phút) để biết đơn đã `PAID` chưa.
-
-      **Luồng tiền mặt:** tạo payment CASH → Staff nhận tiền → `POST /payments/{id}/confirm-cash`.
+      **Luồng:** `POST /orders` tạo đơn kèm sẵn một payment `PENDING` → hội viên ra quầy trả tiền → Staff gọi
+      `POST /payments/{id}/confirm-cash` → BE trong một transaction: payment `SUCCESS`, đơn `PAID` có số biên lai,
+      sinh gói hội viên, gửi thông báo. FE biết đơn đã trả bằng `GET /orders/{id}`.
   - name: Gói hội viên
     description: |
-      Gói đã mua, sinh ra khi đơn có thanh toán SUCCESS (UC10, UC11). Trạng thái: `ACTIVE` ⇄ `FROZEN`
-      (bảo lưu), `ACTIVE` → `EXPIRED` | `CANCELLED`.
+      Gói đã mua, sinh ra khi thanh toán SUCCESS (UC07). Trạng thái: `ACTIVE` → `EXPIRED` | `CANCELLED`.
 
       Số buổi PT **không lưu cột**, BE tính từ lịch: đã tập = COMPLETED + NO_SHOW · đang giữ = PENDING + CONFIRMED ·
       còn lại = tổng − đã tập · có thể đặt = còn lại − đang giữ.
   - name: Check-in
-    description: Ra vào phòng tập (UC16–UC18). Check-in không trừ buổi PT. Mỗi hội viên chỉ có 1 lượt chưa check-out; job 23:59 tự đóng lượt còn mở.
+    description: Ra vào phòng tập bằng số điện thoại (UC10, UC11). Check-in không trừ buổi PT. Mỗi hội viên chỉ có 1 lượt chưa check-out; job 23:59 tự đóng lượt còn mở.
   - name: Hội viên
     description: |
-      Staff, Admin tìm và quản lý hội viên tại quầy (UC19, UC20). PT xem hội viên mình phụ trách (UC28).
+      Staff, Admin tìm và quản lý hội viên tại quầy (UC12, UC13); PT xem hội viên có lịch với mình.
 
       "Khách hàng" và "hội viên" cùng là tài khoản MEMBER; hội viên là người có ít nhất 1 gói ACTIVE.
       API trả sẵn `hasActiveSubscription` để FE phân biệt, không lưu thành cột.
   - name: PT
-    description: |
-      Hồ sơ huấn luyện viên và khung giờ nhận lịch (UC21, UC22, UC28, UC33). Khách xem không cần đăng nhập.
-
-      "PT phụ trách hội viên" suy ra từ lịch: có lịch PENDING, CONFIRMED hoặc COMPLETED với PT đó (quyết định 16).
+    description: Hồ sơ huấn luyện viên (UC14). Khách xem không cần đăng nhập; Admin sửa hồ sơ PT (UC19).
   - name: Lịch PT
     description: |
-      Lịch tập PT là **thỏa thuận giữa hai bên** (UC23–UC27). Mọi thay đổi là một đề xuất (`kind`):
-      `INITIAL` (yêu cầu đầu), `COUNTER` (đề xuất giờ khác khi lịch còn PENDING), `RESCHEDULE` (xin đổi giờ lịch
-      đã CONFIRMED), `CANCEL` (xin hủy lịch đã CONFIRMED).
+      Lịch tập PT (UC15–UC18). Hội viên chọn giờ bất kỳ trong thời hạn gói, PT đồng ý hoặc từ chối.
 
-      - Mỗi lịch có tối đa 1 đề xuất `OPEN`. Chỉ **bên đang được hỏi** (`awaitingRole`) mới được đồng ý, từ chối
-        hoặc đề xuất giờ khác.
-      - Mọi hành động gửi `expectedVersion` (lấy từ `version` của lịch). Thành công thì `version + 1`; lệch thì
-        `409 STALE_VERSION`, FE tải lại lịch và hiện đề xuất mới nhất.
-      - Đổi hoặc hủy lịch CONFIRMED phải được bên kia đồng ý; trong lúc chờ, lịch cũ giữ nguyên.
-      - FE hiện nút theo `allowedActions` do BE trả, không tự suy luận.
+      ```
+      Hội viên đặt → PENDING ──PT đồng ý (trước giờ bắt đầu)──> CONFIRMED ──PT/Admin xác nhận sau giờ kết thúc──> COMPLETED | NO_SHOW
+                       │                                          └──hội viên hoặc PT hủy trước giờ bắt đầu──> CANCELLED
+                       ├──PT từ chối (kèm lý do)──> REJECTED
+                       ├──hội viên hủy trước giờ bắt đầu──> CANCELLED
+                       └──tới giờ bắt đầu mà PT chưa trả lời: job 10 phút tự từ chối──> REJECTED
+      ```
 
-      | Đề xuất | Được đồng ý | Bị từ chối |
-      | --- | --- | --- |
-      | INITIAL, COUNTER (lịch PENDING) | Lịch → CONFIRMED | Lịch → REJECTED, nhả buổi đang giữ |
-      | RESCHEDULE (lịch CONFIRMED) | Giữ CONFIRMED, đổi sang giờ mới | Giữ giờ cũ |
-      | CANCEL (lịch CONFIRMED) | Lịch → CANCELLED, không trừ buổi | Giữ nguyên |
-  - name: Theo dõi tập
-    description: PT phụ trách ghi chú tình trạng, lập kế hoạch và cập nhật tiến độ; hội viên xem của mình (UC29, UC30).
+      - Trùng giờ với lịch PENDING hoặc CONFIRMED khác của PT hoặc của hội viên: `409 SCHEDULE_CONFLICT`.
+      - COMPLETED và NO_SHOW đều trừ 1 buổi (quyết định 3). REJECTED, CANCELLED nhả buổi đang giữ.
+      - FE hiện nút theo `allowedActions` do BE trả (`ACCEPT`, `REJECT`, `CANCEL`, `COMPLETE`), không tự suy luận.
   - name: Tài khoản
-    description: Admin quản lý tài khoản Staff, PT, Admin (UC31–UC35).
-  - name: Lớp học
-    description: |
-      Lớp tập nhóm (UC36–UC38). Admin tạo từng buổi; không có lớp lặp tuần (quyết định 15, FE có nút nhân bản).
-      Đăng ký cần gói ACTIVE có quyền vào lớp (`includesClass`), lớp còn chỗ; hủy đăng ký trước hạn hủy
-      (mặc định 120 phút trước giờ học, quyết định 11).
+    description: Admin quản lý tài khoản Staff, PT, Admin (xem, tạo, sửa, khóa và mở khóa, UC19).
   - name: Báo cáo
-    description: Doanh thu, thống kê và xuất Excel, chỉ Admin (UC39–UC41). Staff không xem doanh thu (quyết định 19).
+    description: Tổng quan và doanh thu, chỉ Admin (UC20). Staff không xem doanh thu (quyết định 19).
   - name: Thông báo
-    description: Thông báo trong ứng dụng (chuông), của người đang đăng nhập; Admin gửi thông báo chủ động (UC42, UC43).
+    description: Thông báo trong ứng dụng (chuông), sinh ra từ thao tác, của người đang đăng nhập (UC20).
   - name: Vận hành
     description: Kiểm tra server.
 
@@ -177,11 +161,11 @@ paths:
       description: |
         **Quyền:** Public · **UC01**
 
-        - Tạo tài khoản vai trò MEMBER kèm hồ sơ hội viên (mã hội viên, mã QR).
+        - Tạo tài khoản vai trò MEMBER kèm hồ sơ hội viên (mã hội viên).
         - Số điện thoại là định danh đăng nhập, bắt buộc. Email không bắt buộc (Q15).
         - Thành công thì đăng nhập luôn: trả phiên như `POST /auth/login` và đặt cookie refresh.
-        - Nếu SĐT trùng với hồ sơ Staff đã tạo tại quầy mà **chưa kích hoạt**: trả `409 ACTIVATION_REQUIRED`.
-          FE hướng dẫn kích hoạt: có email thì qua "Quên mật khẩu", không có email thì đến quầy.
+        - SĐT hoặc email đã được dùng, kể cả hồ sơ do quầy tạo: `409 PHONE_DUPLICATED` / `EMAIL_DUPLICATED`
+          (CR-001 bỏ kích hoạt tài khoản; quầy đặt mật khẩu ban đầu khi tạo hội viên).
       security: []
       requestBody:
         required: true
@@ -206,14 +190,13 @@ paths:
                 SessionMember: { $ref: '#/components/examples/SessionMember' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '409':
-          description: SĐT hoặc email đã được dùng, hoặc SĐT thuộc hồ sơ tại quầy chưa kích hoạt.
+          description: SĐT hoặc email đã được dùng.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
               examples:
                 PHONE_DUPLICATED: { $ref: '#/components/examples/ErrPhoneDuplicated' }
                 EMAIL_DUPLICATED: { $ref: '#/components/examples/ErrEmailDuplicated' }
-                ACTIVATION_REQUIRED: { $ref: '#/components/examples/ErrActivationRequired' }
 
   /auth/login:
     post:
@@ -228,8 +211,7 @@ paths:
         - Sai 5 lần liên tiếp: tạm khóa, trả `429 ACCOUNT_TEMPORARILY_LOCKED` kèm
           `details.retryAfterSeconds`. Đăng nhập đúng thì đếm lại từ 0.
         - Tài khoản bị Admin khóa: `403 ACCOUNT_LOCKED`.
-        - Tài khoản tạo tại quầy chưa kích hoạt (chưa có mật khẩu): `401 INVALID_CREDENTIALS`
-          như sai mật khẩu.
+        - Tài khoản chưa có mật khẩu (hồ sơ quầy tạo trước bản 0.3): `401 INVALID_CREDENTIALS` như sai mật khẩu.
 
         **Ví dụ cho mock (Q8):** 4 example `admin`, `staff`, `trainer`, `member`. Với Prism chọn
         example bằng header `Prefer: example=staff`.
@@ -320,7 +302,7 @@ paths:
       operationId: logout
       summary: Đăng xuất
       description: |
-        **Quyền:** Đã đăng nhập · **UC03**
+        **Quyền:** Đã đăng nhập · **UC02**
 
         Xóa cookie refresh trên thiết bị này (ADR 0001: không thu hồi riêng từng thiết bị).
         FE xóa access token trong bộ nhớ rồi về trang đăng nhập.
@@ -331,73 +313,13 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/ClearRefreshCookie' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
-  /auth/forgot-password:
-    post:
-      tags: [Xác thực]
-      operationId: forgotPassword
-      summary: Quên mật khẩu hoặc kích hoạt tài khoản tạo tại quầy
-      description: |
-        **Quyền:** Public · **UC04**
-
-        - Người dùng nhập số điện thoại. Nếu tài khoản có email, BE gửi link đặt mật khẩu tới email đó,
-          hạn 30 phút (quyết định 1). Link dạng `<FE>/reset-password?token=...`.
-        - Dùng chung cho **kích hoạt** tài khoản Staff tạo tại quầy (chưa có mật khẩu).
-        - Để không lộ SĐT nào đã đăng ký, BE luôn trả `202` khi SĐT không tồn tại.
-        - Giới hạn tần suất: gọi quá nhiều lần trả `429 RATE_LIMITED`.
-
-        - Tài khoản **không có email** (Q15) cũng trả `202`, không có mã lỗi riêng (Q16, Q17a), để người lạ không
-          biết SĐT đã đăng ký. FE luôn ghi "Không nhận được email thì liên hệ quầy để đặt lại mật khẩu".
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ForgotPasswordRequest' }
-            example: { phone: '0901234567' }
-      responses:
-        '202':
-          description: Đã nhận yêu cầu. Nếu tài khoản có email, link đặt mật khẩu đã được gửi.
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '429': { $ref: '#/components/responses/RateLimited' }
-
-  /auth/reset-password:
-    post:
-      tags: [Xác thực]
-      operationId: resetPassword
-      summary: Đặt mật khẩu mới bằng link trong email
-      description: |
-        **Quyền:** Public · **UC04**
-
-        - `token` lấy từ link email. Mỗi token dùng một lần, hạn 30 phút.
-        - Thành công: đặt mật khẩu mới, kích hoạt tài khoản nếu chưa kích hoạt, thu hồi mọi phiên cũ.
-          FE chuyển về trang đăng nhập.
-        - Token sai, hết hạn hoặc đã dùng: `400 TOKEN_EXPIRED`.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
-            example: { token: 9f8c2d1e7b6a4f3e9d8c7b6a5f4e3d2c, newPassword: matkhaumoi456 }
-      responses:
-        '204':
-          description: Đã đặt mật khẩu mới.
-        '400':
-          description: Dữ liệu sai, hoặc link đã hết hạn / đã dùng.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                TOKEN_EXPIRED: { $ref: '#/components/examples/ErrTokenExpired' }
-                VALIDATION_ERROR: { $ref: '#/components/examples/ErrValidation' }
-
   /auth/change-password:
     post:
       tags: [Xác thực]
       operationId: changePassword
       summary: Đổi mật khẩu
       description: |
-        **Quyền:** Đã đăng nhập · **UC06**
+        **Quyền:** Đã đăng nhập · **UC03**
 
         - Cần nhập đúng mật khẩu hiện tại.
         - Mật khẩu hiện tại sai trả `400 VALIDATION_ERROR` với `details[0].field = "currentPassword"`
@@ -430,7 +352,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
   # ---------------------------------------------------------------------------
-  # HỒ SƠ (3 + 1 tạo lại QR theo Q6)
+  # HỒ SƠ (2)
   # ---------------------------------------------------------------------------
   /me:
     get:
@@ -438,10 +360,10 @@ paths:
       operationId: getMe
       summary: Xem hồ sơ của tôi
       description: |
-        **Quyền:** Đã đăng nhập · **UC05, UC15**
+        **Quyền:** Đã đăng nhập · **UC03**
 
         Trả thông tin chung của tài khoản và phần riêng theo vai trò:
-        - MEMBER: `member` (mã hội viên, `qrToken` để FE vẽ mã QR, có gói ACTIVE hay chưa).
+        - MEMBER: `member` (mã hội viên, có gói ACTIVE hay chưa).
         - TRAINER: `trainer` (chuyên môn, giới thiệu, số năm kinh nghiệm).
         - STAFF: `shift` (ca làm).
         Phần không thuộc vai trò trả `null`.
@@ -460,12 +382,11 @@ paths:
       operationId: updateMe
       summary: Sửa hồ sơ của tôi
       description: |
-        **Quyền:** Đã đăng nhập · **UC05**
+        **Quyền:** Đã đăng nhập · **UC03**
 
         - Chỉ gửi field muốn đổi. Gửi `email: null` để xóa email.
         - Không đổi được số điện thoại (định danh đăng nhập), vai trò, trạng thái ở đây.
           Muốn đổi SĐT thì nhờ Staff (`PATCH /members/{id}`) hoặc Admin (`PATCH /users/{id}`).
-        - `avatarUrl` lấy từ kết quả `POST /uploads/avatar`.
         - Nhóm field `trainer` chỉ PT được gửi; vai trò khác gửi thì `400 VALIDATION_ERROR`.
       requestBody:
         required: true
@@ -491,67 +412,6 @@ paths:
               examples:
                 EMAIL_DUPLICATED: { $ref: '#/components/examples/ErrEmailDuplicated' }
 
-  /me/qr-token/regenerate:
-    post:
-      tags: [Hồ sơ]
-      operationId: regenerateMyQrToken
-      summary: Tạo lại mã QR khi bị lộ
-      description: |
-        **Quyền:** MEMBER · **UC15** · Quyết định 13, Q6
-
-        - Mã QR cố định; chỉ đổi khi hội viên bấm "Tạo lại mã QR". Mã cũ hết hiệu lực ngay
-          (quét mã cũ ở quầy nhận `INVALID_QR`).
-        - **Chờ cập nhật:** endpoint này chưa có trong `docs/spec/api-v3.md` (Huy Trường bổ sung theo Q6).
-      x-spec-status: chờ api-v3 (Q6)
-      responses:
-        '200':
-          description: Mã QR mới.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QrTokenResponse' }
-              example: { qrToken: QR-2f7c9a1b8e6d4c3a }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
-  /uploads/avatar:
-    post:
-      tags: [Hồ sơ]
-      operationId: uploadAvatar
-      summary: Tải ảnh đại diện
-      description: |
-        **Quyền:** Đã đăng nhập · **UC05**
-
-        - Gửi `multipart/form-data`, field `file`. Chỉ nhận JPEG hoặc PNG.
-        - Trả `avatarUrl`; FE gửi tiếp `PATCH /me` với `avatarUrl` này để lưu vào hồ sơ.
-        - Sai định dạng: `422 INVALID_FILE`.
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file]
-              properties:
-                file:
-                  type: string
-                  format: binary
-                  description: Ảnh JPEG hoặc PNG.
-      responses:
-        '201':
-          description: Đã tải ảnh lên.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AvatarUploadResponse' }
-              example: { avatarUrl: /uploads/avatars/44444444-4444-4444-8444-444444444444.jpg }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '422':
-          description: File không phải JPEG/PNG.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                INVALID_FILE: { $ref: '#/components/examples/ErrInvalidFile' }
-
   # ---------------------------------------------------------------------------
   # GÓI (4)
   # ---------------------------------------------------------------------------
@@ -561,13 +421,12 @@ paths:
       operationId: listPackages
       summary: Xem, tìm, lọc gói
       description: |
-        **Quyền:** Public · **UC07**
+        **Quyền:** Public · **UC04**
 
         - Khách và hội viên chỉ thấy gói `ACTIVE` (đang bán). Admin thấy cả gói ngừng bán và lọc
           được theo `status`.
         - Tìm `q` theo tên gói, không phân biệt dấu và hoa thường.
         - Sắp xếp mặc định: giá tăng dần.
-        - So sánh gói (UC07) là việc của FE: chọn nhiều gói từ danh sách rồi hiển thị cạnh nhau.
       security:
         - {}
         - bearerAuth: []
@@ -623,11 +482,11 @@ paths:
       operationId: createPackage
       summary: Thêm gói
       description: |
-        **Quyền:** ADMIN · **UC08**
+        **Quyền:** ADMIN · **UC05**
 
         - Gói `GYM`: `totalSessions` và `sessionMinutes` để `null`.
         - Gói `PT`: bắt buộc `totalSessions` và `sessionMinutes`.
-        - Gói mới có trạng thái `ACTIVE`. Ghi `audit_logs`.
+        - Gói mới có trạng thái `ACTIVE`.
       requestBody:
         required: true
         content:
@@ -642,8 +501,7 @@ paths:
               durationUnit: MONTH
               totalSessions: 12
               sessionMinutes: 60
-              includesClass: true
-              benefits: [Tập 1 kèm 1, Đo InBody mỗi tháng, Vào lớp nhóm]
+              benefits: [Tập 1 kèm 1, Đo InBody mỗi tháng]
       responses:
         '201':
           description: Đã tạo gói.
@@ -664,7 +522,7 @@ paths:
       operationId: getPackage
       summary: Xem chi tiết gói
       description: |
-        **Quyền:** Public · **UC07**
+        **Quyền:** Public · **UC04**
 
         Khách xem được cả gói đã ngừng bán (để mở lại link cũ), nhưng không mua được.
       security:
@@ -684,12 +542,11 @@ paths:
       operationId: updatePackage
       summary: Sửa gói hoặc ngừng bán
       description: |
-        **Quyền:** ADMIN · **UC08**
+        **Quyền:** ADMIN · **UC05**
 
         - Chỉ gửi field muốn đổi. Ngừng bán: `status: INACTIVE`; bán lại: `status: ACTIVE`.
         - Không đổi được `type`.
         - Đổi giá, thời hạn, số buổi **không ảnh hưởng** đơn và gói hội viên đã có (đơn chụp điều khoản).
-        - Ghi `audit_logs` với giá trị trước và sau.
       requestBody:
         required: true
         content:
@@ -710,7 +567,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------------------------------------------------------------------
-  # ĐƠN HÀNG (5)
+  # ĐƠN HÀNG (5) · UC06, UC09
   # ---------------------------------------------------------------------------
   /orders/quote:
     post:
@@ -718,7 +575,7 @@ paths:
       operationId: quoteOrder
       summary: Báo giá trước khi mua
       description: |
-        **Quyền:** MEMBER (cho mình), STAFF, ADMIN (mua hộ, phải gửi `memberId`) · **UC09**
+        **Quyền:** MEMBER (cho mình), STAFF, ADMIN (mua hộ, phải gửi `memberId`) · **UC06**
 
         - Không tạo gì trong DB; chỉ tính `total` và `endsOn` để FE hiện màn xác nhận.
         - Body giống `POST /orders`. Lỗi trả về cũng giống `POST /orders` (trừ `PENDING_ORDER_EXISTS`).
@@ -746,7 +603,6 @@ paths:
                 durationUnit: MONTH
                 totalSessions: null
                 sessionMinutes: null
-                includesClass: false
                 startsOn: '2026-10-10'
                 endsOn: '2026-11-09'
                 renewalOf: null
@@ -762,17 +618,18 @@ paths:
       operationId: createOrder
       summary: Tạo đơn mua hoặc gia hạn gói
       description: |
-        **Quyền:** MEMBER (cho mình), STAFF, ADMIN (mua hộ, phải gửi `memberId`) · **UC09**
+        **Quyền:** MEMBER (cho mình), STAFF, ADMIN (mua hộ, phải gửi `memberId`) · **UC06**
 
-        - Tạo đơn `PENDING`, chụp lại điều khoản gói (giá, thời hạn, số buổi, phút/buổi, quyền vào lớp).
+        - Tạo đơn `PENDING`, chụp lại điều khoản gói (giá, thời hạn, số buổi, phút/buổi).
+        - Chỉ thanh toán tiền mặt tại quầy (CR-001): BE tạo luôn 1 payment `PENDING` bằng `total` trong cùng
+          transaction. Quầy thu tiền bằng `POST /payments/{id}/confirm-cash` (UC08).
         - **Gia hạn:** gửi `renewalOf` là id gói hội viên đang có. Không gửi `startsOn` thì BE lấy
           ngày sau `endsOn` của gói cũ. Mua mới không gửi `startsOn` thì lấy hôm nay.
         - `startsOn` không được trước hôm nay.
         - Gói đã ngừng bán: `400 VALIDATION_ERROR` (`details[0].field = "packageId"`).
         - Đã có đơn `PENDING` cùng gói: `409 PENDING_ORDER_EXISTS` kèm `details.orderId`;
           FE mở lại đơn đó thay vì tạo mới.
-        - `expiresAt` là hạn thanh toán, BE tính lúc chọn phương thức (VNPay 30 phút, tiền mặt hết ngày);
-          trước khi chọn là hết ngày.
+        - `expiresAt` là hạn thanh toán: hết ngày tạo đơn (giờ Việt Nam). Quá hạn thì đơn `EXPIRED`.
         - Gia hạn: `renewalOf` của hội viên khác hoặc không tồn tại là `404`; gói đã `CANCELLED` là `400`
           (`details[0].field = "renewalOf"`). Gói cũ đã hết hạn thì mặc định bắt đầu hôm nay.
         - Đơn `PENDING` cũ đã quá hạn (job chưa kịp chạy) được chuyển `EXPIRED` trước, không chặn đơn mới.
@@ -819,13 +676,12 @@ paths:
       operationId: listOrders
       summary: Lịch sử đơn
       description: |
-        **Quyền:** MEMBER (đơn của mình), STAFF, ADMIN · **UC14**
+        **Quyền:** MEMBER (đơn của mình), STAFF, ADMIN · **UC09**
 
         - MEMBER: luôn chỉ thấy đơn của mình, `memberId` bị bỏ qua.
         - Sắp xếp: mới nhất trước.
         - `from`, `to` lọc theo ngày tạo đơn (giờ Việt Nam).
-        - STAFF xem được đơn mọi ngày (Q24a, Triển tạm chốt Q17c 20/10, chờ Huy Trường duyệt: quyết định 19 chỉ giới hạn giao dịch; quầy cần
-          tra đơn chờ trả của hội viên). Chờ Huy Trường duyệt.
+        - STAFF xem được đơn mọi ngày (Q24a): quầy cần tra đơn chờ trả của hội viên.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
@@ -862,11 +718,11 @@ paths:
       operationId: getOrder
       summary: Xem chi tiết đơn (kèm biên lai khi đã trả)
       description: |
-        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC14, UC12**
+        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC09**
 
-        - Kèm danh sách `payments` của đơn.
+        - Kèm danh sách `payments` của đơn (đơn mới luôn có 1 payment `PENDING`).
         - Khi `status = PAID`: có `receipt` (biên lai nội bộ, in bằng trình duyệt) và `subscriptionId`.
-        - Đây là nguồn duy nhất để FE biết đã thanh toán xong (sau khi quay về từ VNPay).
+        - Đây là nguồn duy nhất để FE biết đơn đã thanh toán xong.
       responses:
         '200':
           description: Chi tiết đơn.
@@ -887,10 +743,10 @@ paths:
       operationId: cancelOrder
       summary: Hủy đơn chưa thanh toán
       description: |
-        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC09**
+        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC06**
 
         - Chỉ hủy được đơn `PENDING`. Payment `PENDING` của đơn chuyển `FAILED`.
-        - Staff/Admin hủy hộ **bắt buộc** `reason` (thiếu thì `400`, `details[0].field = "reason"`) và ghi `audit_logs`.
+        - Staff/Admin hủy hộ **bắt buộc** `reason` (thiếu thì `400`, `details[0].field = "reason"`).
         - Gửi lặp khi đơn đã `CANCELLED`: trả `200` với đơn hiện tại.
         - Đơn đã `PAID` hoặc `EXPIRED`: `409 ORDER_NOT_PENDING` kèm `details.status` (Q16).
       requestBody:
@@ -918,67 +774,15 @@ paths:
                 ORDER_NOT_PENDING: { $ref: '#/components/examples/ErrOrderNotPending' }
 
   # ---------------------------------------------------------------------------
-  # THANH TOÁN (5)
+  # THANH TOÁN (3) · UC08, UC09
   # ---------------------------------------------------------------------------
-  /orders/{id}/payments:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Thanh toán]
-      operationId: createPayment
-      summary: Chọn phương thức và tạo thanh toán cho đơn
-      description: |
-        **Quyền:** MEMBER (đơn của mình), STAFF, ADMIN · **UC12, UC13**
-
-        - `VNPAY`: trả `checkoutUrl`; FE chuyển trình duyệt sang địa chỉ này. Hạn đơn thành 30 phút.
-        - `CASH`: trả payment `PENDING`; hạn đơn là hết ngày. Staff xác nhận bằng
-          `POST /payments/{id}/confirm-cash` khi nhận tiền.
-        - Đơn đã có payment `PENDING` (ví dụ bấm thanh toán lại): BE chuyển payment cũ sang `FAILED`
-          rồi tạo payment mới. Mỗi đơn chỉ có tối đa 1 payment `PENDING`.
-        - `amount` luôn bằng `total` của đơn; FE không gửi số tiền.
-        - Đơn không còn `PENDING` (đã trả, đã hủy, quá hạn): `409 ORDER_NOT_PENDING` kèm `details.status` (Q16).
-        - MEMBER được tự chọn `CASH` để trả tại quầy (Q17e; đơn hết hạn cuối ngày, chờ Staff hoặc Admin xác nhận).
-          Mock Prism vẫn trả ví dụ VNPay để FE dựng màn.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
-            examples:
-              vnpay:
-                summary: Thanh toán VNPay
-                value: { method: VNPAY }
-              cash:
-                summary: Trả tiền mặt tại quầy
-                value: { method: CASH }
-      responses:
-        '201':
-          description: Đã tạo thanh toán.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Payment' }
-              examples:
-                vnpay: { $ref: '#/components/examples/PaymentVnpayPending' }
-                cash: { $ref: '#/components/examples/PaymentCashPending' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Đơn không còn chờ thanh toán.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                ORDER_NOT_PENDING: { $ref: '#/components/examples/ErrOrderNotPending' }
-
   /payments:
     get:
       tags: [Thanh toán]
       operationId: listPayments
       summary: Lịch sử giao dịch
       description: |
-        **Quyền:** MEMBER (của mình), STAFF (chỉ trong ngày), ADMIN · **UC14**
+        **Quyền:** MEMBER (của mình), STAFF (chỉ trong ngày), ADMIN · **UC09**
 
         - MEMBER: chỉ thấy giao dịch của mình.
         - STAFF: chỉ xem giao dịch **hôm nay** để đối soát tiền mặt (quyết định 19); `from`, `to` bị
@@ -990,9 +794,6 @@ paths:
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/FromDate'
         - $ref: '#/components/parameters/ToDate'
-        - name: method
-          in: query
-          schema: { $ref: '#/components/schemas/PaymentMethod' }
         - name: status
           in: query
           schema: { $ref: '#/components/schemas/PaymentStatus' }
@@ -1023,7 +824,7 @@ paths:
       operationId: getPayment
       summary: Xem chi tiết giao dịch
       description: |
-        **Quyền:** MEMBER (của mình), STAFF (trong ngày), ADMIN · **UC14**
+        **Quyền:** MEMBER (của mình), STAFF (trong ngày), ADMIN · **UC09**
 
         - STAFF xem giao dịch tạo ngày khác: `404 NOT_FOUND`.
       responses:
@@ -1045,15 +846,14 @@ paths:
       operationId: confirmCashPayment
       summary: Xác nhận đã nhận tiền mặt
       description: |
-        **Quyền:** STAFF, ADMIN · **UC13**
+        **Quyền:** STAFF, ADMIN · **UC08**
 
         - `receivedAmount` phải **bằng** số tiền cần thu; khác thì `422 CASH_AMOUNT_MISMATCH`
           (kèm `details.expectedAmount`).
         - Thành công, trong **một transaction**: payment `SUCCESS` → đơn `PAID` + `receiptNo` → tạo gói hội viên
-          `ACTIVE` → thông báo cho hội viên → ghi `audit_logs`.
+          `ACTIVE` → thông báo cho hội viên.
         - Gửi lặp khi payment đã `SUCCESS`: trả `200` với kết quả cũ, không tạo gói lần hai.
-        - Payment không phải `CASH`, hoặc đã `FAILED` vì bị thay bằng lần thanh toán khác: `400 VALIDATION_ERROR`
-          (`details[0].field = "id"`).
+        - Payment đã `FAILED` (đơn bị hủy hoặc quá hạn): `400 VALIDATION_ERROR` (`details[0].field = "id"`).
         - Đơn không còn `PENDING` (đã hủy, quá hạn cuối ngày): `409 ORDER_NOT_PENDING` kèm `details.status`.
         - Số biên lai dạng `BL-YYYYMMDD-NNNN`, đánh lại từ `0001` mỗi ngày (giờ Việt Nam).
       requestBody:
@@ -1089,54 +889,8 @@ paths:
               examples:
                 CASH_AMOUNT_MISMATCH: { $ref: '#/components/examples/ErrCashAmountMismatch' }
 
-  /payments/vnpay/ipn:
-    get:
-      tags: [Thanh toán]
-      operationId: vnpayIpn
-      summary: VNPay báo kết quả thanh toán (IPN)
-      description: |
-        **Quyền:** chỉ VNPay gọi (kiểm chữ ký `vnp_SecureHash`) · **UC12** · **FE không gọi endpoint này.**
-
-        - Tham số là bộ `vnp_*` theo tài liệu VNPay; dưới đây chỉ liệt kê các tham số BE dùng.
-        - BE xử lý theo thứ tự: kiểm chữ ký → tìm payment theo `vnp_TxnRef` (= `merchantRef`) →
-          so số tiền (`vnp_Amount` = amount × 100) → nếu thành công thì kích hoạt gói trong một transaction
-          (như confirm-cash) → lưu toàn bộ tham số vào `gateway_payload`.
-        - VNPay báo thất bại hoặc người dùng hủy: payment `FAILED`, đơn vẫn `PENDING` (trả lại được), thông báo
-          `PAYMENT_FAILED`, trả `RspCode 00`. Sơ đồ: `docs/design/sequence-diagrams.md`.
-        - VNPay có thể gọi lặp: lần sau trả `RspCode 02`, không tạo gói lần hai
-          (chặn bằng unique `gateway_txn_id`).
-        - IPN báo thành công cho payment đã bị chuyển `FAILED` (bấm thanh toán lại nhưng trả bằng link cũ) (Q17d):
-          đơn còn `PENDING` thì vẫn ghi nhận và kích hoạt gói; đơn không còn `PENDING` thì chỉ lưu `gateway_payload`,
-          không kích hoạt, trả `RspCode 02`.
-        - Response **không** theo dạng lỗi chung mà theo định dạng VNPay yêu cầu: luôn HTTP 200 với
-          `{ RspCode, Message }`.
-
-        | RspCode | Ý nghĩa |
-        | --- | --- |
-        | 00 | Đã ghi nhận |
-        | 01 | Không tìm thấy giao dịch |
-        | 02 | Giao dịch đã được xử lý trước đó |
-        | 04 | Sai số tiền |
-        | 97 | Sai chữ ký |
-        | 99 | Lỗi khác |
-      security: []
-      parameters:
-        - { name: vnp_TxnRef, in: query, required: true, description: 'Mã giao dịch phía mình (merchantRef).', schema: { type: string } }
-        - { name: vnp_Amount, in: query, required: true, description: 'Số tiền × 100.', schema: { type: string } }
-        - { name: vnp_ResponseCode, in: query, required: true, description: "`00` là thanh toán thành công.", schema: { type: string } }
-        - { name: vnp_TransactionStatus, in: query, required: true, description: "`00` là giao dịch thành công.", schema: { type: string } }
-        - { name: vnp_TransactionNo, in: query, required: true, description: 'Mã giao dịch phía VNPay (gatewayTxnId).', schema: { type: string } }
-        - { name: vnp_SecureHash, in: query, required: true, description: 'Chữ ký HMAC SHA512.', schema: { type: string } }
-      responses:
-        '200':
-          description: Kết quả xử lý gửi lại cho VNPay.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/VnpayIpnResponse' }
-              example: { RspCode: '00', Message: Confirm Success }
-
   # ---------------------------------------------------------------------------
-  # GÓI HỘI VIÊN (4)
+  # GÓI HỘI VIÊN (2) · UC07
   # ---------------------------------------------------------------------------
   /subscriptions:
     get:
@@ -1144,11 +898,11 @@ paths:
       operationId: listSubscriptions
       summary: Gói của tôi, lịch sử gói
       description: |
-        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC10**
+        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC07**
 
         - MEMBER: luôn chỉ thấy gói của mình, `memberId` bị bỏ qua.
         - Không gửi `status` thì trả mọi trạng thái (dùng cho "lịch sử gói"). Lọc nhiều trạng thái:
-          `status=ACTIVE&status=FROZEN`.
+          `status=ACTIVE&status=EXPIRED`.
         - Gói PT có `sessions` tính sẵn; gói GYM là `null`.
         - Sắp xếp: `endsOn` muộn nhất trước.
       parameters:
@@ -1190,13 +944,12 @@ paths:
     get:
       tags: [Gói hội viên]
       operationId: getSubscription
-      summary: Xem chi tiết gói (số buổi theo tháng, bảo lưu)
+      summary: Xem chi tiết gói (số buổi theo tháng)
       description: |
-        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC10**
+        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC07**
 
         - `monthlySessions`: số buổi PT phân bổ theo tháng (theo giờ bắt đầu của lịch, giờ Việt Nam), đủ các tháng
           từ `startsOn` đến `endsOn`, kể cả tháng không có buổi nào. Gói GYM là mảng rỗng.
-        - `freeze`: thông tin bảo lưu (mỗi gói tối đa 1 lần nên đây cũng là lịch sử bảo lưu); `null` nếu chưa bảo lưu.
       responses:
         '200':
           description: Chi tiết gói hội viên.
@@ -1208,100 +961,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /subscriptions/{id}/freeze:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Gói hội viên]
-      operationId: freezeSubscription
-      summary: Bảo lưu gói
-      description: |
-        **Quyền:** STAFF, ADMIN · **UC11** · Quyết định 10
-
-        - Chỉ bảo lưu gói `ACTIVE`: khác thì `409 SUBSCRIPTION_NOT_ACTIVE`.
-        - Tối đa **1 lần mỗi gói**, `days` từ 1 đến 30. Bảo lưu bắt đầu từ hôm nay (`freeze.frozenFrom`).
-        - Gói còn lịch PT trong tương lai (PENDING hoặc CONFIRMED): `409 FREEZE_BLOCKED_BY_APPOINTMENTS` kèm
-          `details.appointmentIds`; FE hiện các lịch vướng để hủy hoặc hoàn tất trước.
-        - Thành công: gói `FROZEN`, thông báo cho hội viên, ghi `audit_logs` kèm `reason`.
-        - Trong lúc bảo lưu, gói không dùng được để check-in (`SUBSCRIPTION_FROZEN`), đặt lịch PT hay đăng ký lớp.
-        - Gói đã bảo lưu 1 lần: `409 FREEZE_LIMIT_REACHED` (Q21).
-        - Hết số ngày bảo lưu thì gói **tự mở lại** bằng job nền (Q20b), không chờ Staff.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/FreezeSubscriptionRequest' }
-            example: { days: 14, reason: Đi công tác 2 tuần }
-      responses:
-        '200':
-          description: Gói sau khi bảo lưu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SubscriptionDetail' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Gói không ở trạng thái ACTIVE, hoặc còn lịch PT sắp tới.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                SUBSCRIPTION_NOT_ACTIVE: { $ref: '#/components/examples/ErrSubscriptionNotActive' }
-                FREEZE_BLOCKED_BY_APPOINTMENTS: { $ref: '#/components/examples/ErrFreezeBlockedByAppointments' }
-                FREEZE_LIMIT_REACHED: { $ref: '#/components/examples/ErrFreezeLimitReached' }
-
-  /subscriptions/{id}/unfreeze:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Gói hội viên]
-      operationId: unfreezeSubscription
-      summary: Mở lại gói đang bảo lưu
-      description: |
-        **Quyền:** STAFF, ADMIN · **UC11** · Quyết định 10
-
-        - Chỉ mở gói `FROZEN`: khác thì `409 SUBSCRIPTION_NOT_FROZEN`.
-        - Gói về `ACTIVE`, `endsOn` được cộng thêm số ngày bảo lưu (BE tính, trả `endsOn` mới).
-        - Thông báo cho hội viên, ghi `audit_logs`.
-        - Mở lại sớm hơn số ngày đã đăng ký thì cộng **số ngày thực tế** đã bảo lưu (Q20b).
-      responses:
-        '200':
-          description: Gói sau khi mở lại.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SubscriptionDetail' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Gói không đang bảo lưu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                SUBSCRIPTION_NOT_FROZEN: { $ref: '#/components/examples/ErrSubscriptionNotFrozen' }
-
   # ---------------------------------------------------------------------------
-  # CHECK-IN (3)
+  # CHECK-IN (3) · UC10, UC11
   # ---------------------------------------------------------------------------
   /check-ins:
     post:
       tags: [Check-in]
       operationId: createCheckIn
-      summary: Check-in bằng QR hoặc số điện thoại
+      summary: Check-in bằng số điện thoại
       description: |
-        **Quyền:** STAFF, ADMIN · **UC16**
+        **Quyền:** STAFF, ADMIN · **UC10**
 
-        - Gửi `qrToken` (quét QR) **hoặc** `phone` (nhập tay), không gửi cả hai.
+        - Quầy nhập `phone` của hội viên (CR-001 bỏ check-in bằng QR).
         - BE tự chọn gói có quyền vào phòng còn hiệu lực hôm nay và trả trong `subscription`.
         - Gói còn 7 ngày trở xuống: `expiringSoon = true` để FE hiện cảnh báo "sắp hết hạn".
         - Thứ tự kiểm tra và mã lỗi:
-          1. QR không khớp ai: `422 INVALID_QR`. SĐT không khớp hội viên nào: `404 NOT_FOUND`.
+          1. SĐT không khớp hội viên nào: `404 NOT_FOUND`.
           2. Còn lượt chưa check-out: `409 ALREADY_CHECKED_IN` (kèm `details.checkInId`).
           3. Không có gói nào: `422 NO_ACTIVE_SUBSCRIPTION`. Gói gần nhất đã hết hạn: `422 SUBSCRIPTION_EXPIRED`.
-             Gói đang bảo lưu: `422 SUBSCRIPTION_FROZEN`.
         - Check-in **không trừ** buổi PT.
         - Gói đã mua nhưng chưa tới `startsOn` không tính: không còn gói nào khác thì `422 NO_ACTIVE_SUBSCRIPTION` (Q17b).
         - Gói PT `ACTIVE` cũng được vào phòng tập tự do (Q17b).
@@ -1310,13 +987,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateCheckInRequest' }
-            examples:
-              qr:
-                summary: Quét mã QR
-                value: { qrToken: QR-7d3e1f9a2b4c6e8f }
-              phone:
-                summary: Nhập số điện thoại
-                value: { phone: '0901234567' }
+            example: { phone: '0901234567' }
       responses:
         '201':
           description: Đã check-in.
@@ -1337,21 +1008,19 @@ paths:
               examples:
                 ALREADY_CHECKED_IN: { $ref: '#/components/examples/ErrAlreadyCheckedIn' }
         '422':
-          description: QR sai hoặc không có gói còn hiệu lực.
+          description: Không có gói còn hiệu lực.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
               examples:
-                INVALID_QR: { $ref: '#/components/examples/ErrInvalidQr' }
                 NO_ACTIVE_SUBSCRIPTION: { $ref: '#/components/examples/ErrNoActiveSubscription' }
                 SUBSCRIPTION_EXPIRED: { $ref: '#/components/examples/ErrSubscriptionExpired' }
-                SUBSCRIPTION_FROZEN: { $ref: '#/components/examples/ErrSubscriptionFrozen' }
     get:
       tags: [Check-in]
       operationId: listCheckIns
       summary: Lịch sử ra vào, người đang trong phòng
       description: |
-        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC18**
+        **Quyền:** MEMBER (của mình), STAFF, ADMIN · **UC10, UC11**
 
         - `present=true`: chỉ lấy lượt chưa check-out (người đang tập).
         - MEMBER: chỉ thấy của mình.
@@ -1392,7 +1061,7 @@ paths:
       operationId: checkOut
       summary: Check-out
       description: |
-        **Quyền:** MEMBER (lượt của mình), STAFF, ADMIN · **UC17**
+        **Quyền:** MEMBER (lượt của mình), STAFF, ADMIN · **UC11**
 
         - Hội viên tự bấm: `checkoutType = SELF`. Staff làm hộ: `STAFF`. Job 23:59: `AUTO`.
         - Gửi lặp khi lượt đã check-out: trả `200` với lượt hiện tại.
@@ -1408,7 +1077,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------------------------------------------------------------------
-  # HỘI VIÊN (4 + 1 đặt lại mật khẩu tại quầy theo Q15)
+  # HỘI VIÊN (4) · UC12, UC13
   # ---------------------------------------------------------------------------
   /members:
     get:
@@ -1416,7 +1085,7 @@ paths:
       operationId: listMembers
       summary: Tìm hội viên
       description: |
-        **Quyền:** STAFF, ADMIN; TRAINER chỉ thấy hội viên mình phụ trách · **UC19, UC28**
+        **Quyền:** STAFF, ADMIN; TRAINER chỉ thấy hội viên mình phụ trách · **UC12**
 
         - `q` tìm theo tên (không dấu), số điện thoại hoặc mã hội viên.
         - PT phụ trách = có lịch PENDING/CONFIRMED/COMPLETED với PT đó (quyết định 16).
@@ -1455,18 +1124,17 @@ paths:
       operationId: createMember
       summary: Thêm hội viên tại quầy
       description: |
-        **Quyền:** STAFF, ADMIN · **UC20**
+        **Quyền:** STAFF, ADMIN · **UC13**
 
-        - Tạo tài khoản MEMBER **chưa có mật khẩu** (`accountActivated = false`).
-        - Kích hoạt: có email thì khách dùng "Quên mật khẩu"; không có email thì Staff đặt mật khẩu tại quầy
-          (`POST /members/{id}/reset-password`).
+        - Tạo tài khoản MEMBER với **mật khẩu ban đầu** `password` (8–72 ký tự) do quầy nhập (CR-001).
+          Hội viên đăng nhập được ngay, nên đổi mật khẩu ở `POST /auth/change-password`.
         - SĐT đã dùng: `409 PHONE_DUPLICATED` (kèm `details.memberId` nếu là hội viên, để FE mở hồ sơ đó).
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateMemberRequest' }
-            example: { fullName: Trần Thị Bình, phone: '0912345678', email: null, dob: '2000-01-15' }
+            example: { fullName: Trần Thị Bình, phone: '0912345678', password: 'MatKhau123', email: null, dob: '2000-01-15' }
       responses:
         '201':
           description: Đã tạo hội viên.
@@ -1493,11 +1161,10 @@ paths:
       operationId: getMember
       summary: Xem chi tiết hội viên
       description: |
-        **Quyền:** STAFF, ADMIN; TRAINER chỉ hội viên mình phụ trách · **UC19, UC28**
+        **Quyền:** STAFF, ADMIN; TRAINER chỉ hội viên mình phụ trách · **UC12**
 
-        - Kèm các gói `ACTIVE` và `FROZEN` (`subscriptions`) với số buổi PT đã tính sẵn.
+        - Kèm các gói `ACTIVE` (`subscriptions`) với số buổi PT đã tính sẵn.
         - Kèm lượt đang trong phòng (`currentCheckIn`), nếu có.
-        - Không trả `qrToken` (chỉ chủ tài khoản thấy qua `GET /me`).
       responses:
         '200':
           description: Chi tiết hội viên.
@@ -1514,7 +1181,7 @@ paths:
       operationId: updateMember
       summary: Sửa thông tin hội viên
       description: |
-        **Quyền:** STAFF, ADMIN · **UC20**
+        **Quyền:** STAFF, ADMIN · **UC13**
 
         Chỉ gửi field muốn đổi. Đổi SĐT thì SĐT mới là định danh đăng nhập mới.
       requestBody:
@@ -1542,39 +1209,8 @@ paths:
                 PHONE_DUPLICATED: { $ref: '#/components/examples/ErrPhoneDuplicated' }
                 EMAIL_DUPLICATED: { $ref: '#/components/examples/ErrEmailDuplicated' }
 
-  /members/{id}/reset-password:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Hội viên]
-      operationId: resetMemberPasswordAtDesk
-      summary: Đặt lại mật khẩu hoặc kích hoạt tại quầy
-      description: |
-        **Quyền:** STAFF, ADMIN · **UC04, UC20** · Q15
-
-        Dùng khi khách **không có email** nên không tự đặt lại được.
-        1. Staff đối chiếu SĐT với khách tại quầy.
-        2. **Khách tự gõ** mật khẩu mới trên máy quầy (Staff không biết mật khẩu, không có mật khẩu tạm).
-        3. BE đặt mật khẩu, kích hoạt tài khoản nếu chưa kích hoạt, thu hồi mọi phiên cũ, ghi `audit_logs`.
-
-        **Chờ cập nhật:** endpoint này chưa có trong `docs/spec/api-v3.md` (Huy Trường bổ sung theo Q15).
-      x-spec-status: chờ api-v3 (Q15)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/DeskResetPasswordRequest' }
-            example: { newPassword: matkhaumoi456 }
-      responses:
-        '204':
-          description: Đã đặt mật khẩu mới; khách đăng nhập được ngay.
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
   # ---------------------------------------------------------------------------
-  # PT (6)
+  # PT (3) · UC14
   # ---------------------------------------------------------------------------
   /trainers:
     get:
@@ -1582,7 +1218,7 @@ paths:
       operationId: listTrainers
       summary: Danh sách huấn luyện viên
       description: |
-        **Quyền:** Public · **UC21**
+        **Quyền:** Public · **UC14**
 
         - Khách, hội viên chỉ thấy PT `ACTIVE`. Admin thấy cả `INACTIVE` và lọc được theo `status`.
         - Không trả số điện thoại, email của PT.
@@ -1630,7 +1266,7 @@ paths:
       operationId: getTrainer
       summary: Xem hồ sơ PT
       description: |
-        **Quyền:** Public · **UC21**
+        **Quyền:** Public · **UC14**
 
         `id` là `trainers.id`. Hồ sơ PT `INACTIVE` vẫn xem được (mở lại link cũ) nhưng không đặt lịch được.
       security:
@@ -1650,7 +1286,7 @@ paths:
       operationId: updateTrainer
       summary: Sửa hồ sơ, chuyên môn PT hoặc ngừng nhận lịch
       description: |
-        **Quyền:** ADMIN · **UC33**
+        **Quyền:** ADMIN · **UC14**
 
         - Chỉ gửi field muốn đổi. `fullName` lưu ở tài khoản (`users`).
         - `status: INACTIVE`: PT ngừng nhận lịch mới (`POST /appointments` với PT này bị từ chối).
@@ -1673,137 +1309,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /trainers/{id}/availability:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    get:
-      tags: [PT]
-      operationId: getTrainerAvailability
-      summary: Xem khung giờ rảnh của PT
-      description: |
-        **Quyền:** Public · **UC22, UC23**
-
-        - Không gửi `from` thì lấy hôm nay; không gửi `to` thì lấy `from` + 27 ngày (4 tuần). Khoảng tối đa 35 ngày.
-        - `slots`: các khoảng PT nhận lịch. `busy`: các khoảng PT đã bận (lịch CONFIRMED, lớp SCHEDULED), chỉ có giờ,
-          không kèm thông tin hội viên. FE làm mờ ô bận khi hội viên chọn giờ.
-      security:
-        - {}
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/FromDate'
-        - $ref: '#/components/parameters/ToDate'
-      responses:
-        '200':
-          description: Khung giờ rảnh và giờ bận trong khoảng.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainerAvailability' }
-              examples:
-                TrainerAvailabilityWeek: { $ref: '#/components/examples/TrainerAvailabilityWeek' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    put:
-      tags: [PT]
-      operationId: replaceTrainerAvailability
-      summary: Thiết lập khung giờ nhận lịch
-      description: |
-        **Quyền:** TRAINER (của mình), ADMIN · **UC22** · Quyết định 14
-
-        - FE cho PT nhập mẫu theo thứ trong tuần, tự sinh các khoảng cho 4 tuần rồi gọi PUT.
-        - BE **thay toàn bộ** khoảng của PT nằm trong `from`..`to` bằng `slots` gửi lên. Ngoài khoảng đó giữ nguyên.
-        - Mỗi khoảng phải nằm trong `from`..`to`, `endsAt` sau `startsAt`, các khoảng không chồng nhau;
-          sai thì `400 VALIDATION_ERROR` (`details[].field` dạng `slots[3].startsAt`).
-        - Đổi khung giờ **không ảnh hưởng** lịch đã có.
-        - PT gửi cho `id` của PT khác: `404 NOT_FOUND` (quy ước "của mình").
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ReplaceAvailabilityRequest' }
-            example:
-              from: '2026-11-02'
-              to: '2026-11-08'
-              slots:
-                - { startsAt: '2026-11-02T08:00:00+07:00', endsAt: '2026-11-02T12:00:00+07:00' }
-                - { startsAt: '2026-11-04T17:00:00+07:00', endsAt: '2026-11-04T21:00:00+07:00' }
-      responses:
-        '200':
-          description: Khung giờ sau khi thiết lập.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainerAvailability' }
-              examples:
-                TrainerAvailabilityWeek: { $ref: '#/components/examples/TrainerAvailabilityWeek' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /trainers/{id}/members:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    get:
-      tags: [PT]
-      operationId: listTrainerMembers
-      summary: Hội viên PT đang phụ trách
-      description: |
-        **Quyền:** TRAINER (của mình), ADMIN · **UC28**
-
-        - Hội viên có lịch PENDING, CONFIRMED hoặc COMPLETED với PT này (quyết định 16).
-        - Kèm các gói PT `ACTIVE`, `FROZEN` của hội viên với số buổi tính sẵn, và giờ buổi tập sắp tới với PT này.
-        - PT gọi `id` của PT khác: `404 NOT_FOUND` (quy ước "của mình").
-        - Sắp xếp: buổi sắp tới gần nhất trước; hội viên không có buổi sắp tới xếp sau.
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - name: q
-          in: query
-          description: Tên (không dấu), SĐT hoặc mã hội viên.
-          schema: { type: string, maxLength: 100 }
-      responses:
-        '200':
-          description: Danh sách hội viên phụ trách.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/TrainerMember' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                TrainerMemberList: { $ref: '#/components/examples/TrainerMemberList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
   # ---------------------------------------------------------------------------
-  # LỊCH PT (7)
+  # LỊCH PT (7) · UC15–UC18
   # ---------------------------------------------------------------------------
   /appointments:
     post:
       tags: [Lịch PT]
       operationId: createAppointment
-      summary: Đề xuất lịch tập PT
+      summary: Đặt lịch tập với PT
       description: |
-        **Quyền:** MEMBER (gói của mình), STAFF, ADMIN (đề xuất hộ hội viên) · **UC23**
+        **Quyền:** MEMBER (gói của mình) · **UC15**
 
-        - Tạo lịch `PENDING` kèm đề xuất `INITIAL` đang `OPEN`, chờ PT trả lời (`awaitingRole = TRAINER`).
-          Staff đề xuất hộ thì đề xuất ghi là của bên hội viên (`proposedRole = MEMBER`).
+        - Tạo lịch `PENDING`, chờ PT đồng ý hoặc từ chối. Gửi thông báo cho PT.
         - `endsAt` = `startsAt` + số phút mỗi buổi của gói (BE tính).
-        - Điều kiện, sai thì `400 VALIDATION_ERROR`: gói là gói PT `ACTIVE` của hội viên (`subscriptionId`);
-          PT đang `ACTIVE` (`trainerId`); `startsAt` ở tương lai. Q21: hai điều kiện đầu giữ `400 VALIDATION_ERROR` kèm field, không có mã riêng.
+        - Điều kiện, sai thì `400 VALIDATION_ERROR` kèm field: gói là gói PT `ACTIVE` của hội viên (`subscriptionId`);
+          PT đang `ACTIVE` (`trainerId`); `startsAt` ở tương lai.
         - Hết buổi có thể đặt: `422 NO_SESSIONS_AVAILABLE`. Giờ nằm ngoài `startsOn`..`endsOn` của gói:
           `422 OUTSIDE_SUBSCRIPTION_PERIOD`.
-        - Trùng lịch CONFIRMED của PT hoặc hội viên, hoặc trùng lớp của PT: `409 SCHEDULE_CONFLICT`.
-          BE kiểm lại lần quyết định khi đồng ý (`/accept`).
-        - Gửi thông báo cho PT.
-
-        - Giờ đề xuất **không bắt buộc** nằm trong khung rảnh của PT, BE không chặn (Q20c). FE chỉ cho chọn giờ từ
-          `GET /trainers/{id}/availability`.
+        - Trùng giờ với lịch `PENDING` hoặc `CONFIRMED` của PT hoặc của hội viên: `409 SCHEDULE_CONFLICT`.
+          BE khóa dòng gói và dòng PT (`FOR UPDATE`), nên hai hội viên đặt cùng PT cùng giờ cùng lúc thì chỉ
+          một lịch được tạo.
+        - CR-001: không còn khung giờ rảnh của PT; hội viên chọn giờ tự do, PT quyết định khi đồng ý.
       requestBody:
         required: true
         content:
@@ -1819,13 +1345,12 @@ paths:
           description: Đã tạo lịch, chờ PT trả lời.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+              schema: { $ref: '#/components/schemas/Appointment' }
               examples:
                 AppointmentPending: { $ref: '#/components/examples/AppointmentPending' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Trùng lịch.
           content:
@@ -1844,12 +1369,12 @@ paths:
     get:
       tags: [Lịch PT]
       operationId: listAppointments
-      summary: Xem lịch PT (ngày, tuần, tháng)
+      summary: Xem lịch PT (danh sách, theo tuần)
       description: |
-        **Quyền:** MEMBER (lịch của mình), TRAINER (lịch của mình), STAFF, ADMIN · **UC26**
+        **Quyền:** MEMBER (lịch của mình), TRAINER (lịch của mình), STAFF, ADMIN · **UC17**
 
         - MEMBER chỉ thấy lịch của mình (`memberId` bị bỏ qua); TRAINER chỉ thấy lịch của mình (`trainerId` bị bỏ qua).
-        - `from`, `to` lọc theo ngày của `startsAt`. Lịch FullCalendar nên gửi đúng khoảng đang xem.
+        - `from`, `to` lọc theo ngày của `startsAt`. Màn theo tuần nên gửi đúng khoảng đang xem.
         - Mỗi dòng có `allowedActions` của người gọi, nên lọc "yêu cầu đang chờ tôi" bằng
           `status=PENDING` rồi xem dòng nào có `ACCEPT`.
         - Sắp xếp: `startsAt` sớm nhất trước.
@@ -1895,177 +1420,136 @@ paths:
     get:
       tags: [Lịch PT]
       operationId: getAppointment
-      summary: Xem chi tiết lịch (lịch sử đề xuất, hành động được phép)
+      summary: Xem chi tiết lịch (hành động được phép)
       description: |
-        **Quyền:** MEMBER, TRAINER (lịch của mình), STAFF, ADMIN · **UC24–UC26**
+        **Quyền:** MEMBER, TRAINER (lịch của mình), STAFF, ADMIN · **UC16, UC17**
 
-        - `proposals`: mọi đề xuất của lịch, cũ nhất trước (FE vẽ dòng thời gian).
-        - `allowedActions` tính cho người gọi:
+        `allowedActions` tính cho người gọi:
 
         | Tình huống | Ai | allowedActions |
         | --- | --- | --- |
-        | PENDING | Bên đang được hỏi | `ACCEPT`, `REJECT`, `COUNTER` |
-        | CONFIRMED, chưa tới giờ bắt đầu (Q20e), không có đề xuất OPEN | Hội viên hoặc PT của lịch | `RESCHEDULE`, `CANCEL` |
-        | CONFIRMED, có đề xuất RESCHEDULE/CANCEL đang OPEN | Bên đang được hỏi | `ACCEPT`, `REJECT` |
+        | PENDING, chưa tới giờ bắt đầu | PT của lịch | `ACCEPT`, `REJECT` |
+        | PENDING, đã tới giờ bắt đầu | PT của lịch | `REJECT` |
+        | PENDING, chưa tới giờ bắt đầu | Hội viên của lịch | `CANCEL` |
+        | CONFIRMED, chưa tới giờ bắt đầu | Hội viên hoặc PT của lịch | `CANCEL` |
         | CONFIRMED, đã qua giờ kết thúc | PT của lịch, ADMIN | `COMPLETE` |
         | Còn lại (gồm STAFF) | | `[]` |
+
+        Lịch `PENDING` đã tới giờ bắt đầu mà PT chưa trả lời: job chạy mỗi 10 phút chuyển sang `REJECTED`
+        (ghi chú "Lý do từ chối: PT không phản hồi trước giờ tập"), nhả buổi đang giữ và báo hội viên.
       responses:
         '200':
           description: Chi tiết lịch.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+              schema: { $ref: '#/components/schemas/Appointment' }
               examples:
                 pending: { $ref: '#/components/examples/AppointmentPending' }
                 confirmed: { $ref: '#/components/examples/AppointmentConfirmed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /appointments/{id}/proposals:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Lịch PT]
-      operationId: createAppointmentProposal
-      summary: Đề xuất giờ khác, xin đổi hoặc xin hủy lịch
-      description: |
-        **Quyền:** hội viên hoặc PT của lịch, khi hành động có trong `allowedActions` · **UC24, UC25**
-
-        - `COUNTER` (lịch PENDING, bên đang được hỏi): đề xuất OPEN cũ → `SUPERSEDED`, đề xuất mới OPEN,
-          `awaitingRole` đổi sang bên kia.
-        - `RESCHEDULE` (lịch CONFIRMED): xin đổi sang `startsAt` mới. Lịch giữ giờ cũ đến khi bên kia đồng ý.
-        - `CANCEL` (lịch CONFIRMED): xin hủy, không gửi `startsAt`. Lịch giữ nguyên đến khi bên kia đồng ý.
-        - `COUNTER`, `RESCHEDULE` bắt buộc `startsAt`; `endsAt` BE tính theo số phút mỗi buổi. Giờ mới ngoài thời hạn gói:
-          `422 OUTSIDE_SUBSCRIPTION_PERIOD`; trùng lịch: `409 SCHEDULE_CONFLICT`.
-        - Thứ tự kiểm: `expectedVersion` lệch → `409 STALE_VERSION`; hành động không có trong `allowedActions` →
-          `403 FORBIDDEN`.
-        - Thành công: `version + 1`, thông báo cho bên kia.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateProposalRequest' }
-            examples:
-              counter:
-                summary: PT đề xuất giờ khác
-                value: { kind: COUNTER, startsAt: '2026-11-04T19:00:00+07:00', note: 18h tôi kín lịch, expectedVersion: 1 }
-              reschedule:
-                summary: Hội viên xin đổi giờ lịch đã chốt
-                value: { kind: RESCHEDULE, startsAt: '2026-11-06T18:00:00+07:00', expectedVersion: 2 }
-              cancel:
-                summary: Xin hủy lịch đã chốt
-                value: { kind: CANCEL, note: Bị ốm, expectedVersion: 2 }
-      responses:
-        '201':
-          description: Đã gửi đề xuất; trả lịch sau khi cập nhật.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Lịch vừa bị bên kia cập nhật, hoặc giờ mới bị trùng.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                STALE_VERSION: { $ref: '#/components/examples/ErrStaleVersion' }
-                SCHEDULE_CONFLICT: { $ref: '#/components/examples/ErrScheduleConflict' }
-        '422':
-          description: Giờ mới ngoài thời hạn gói.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                OUTSIDE_SUBSCRIPTION_PERIOD: { $ref: '#/components/examples/ErrOutsideSubscriptionPeriod' }
-
   /appointments/{id}/accept:
     parameters:
       - $ref: '#/components/parameters/IdPath'
     post:
       tags: [Lịch PT]
-      operationId: acceptAppointmentProposal
-      summary: Đồng ý đề xuất đang mở
+      operationId: acceptAppointment
+      summary: PT đồng ý lịch
       description: |
-        **Quyền:** bên đang được hỏi (`allowedActions` có `ACCEPT`) · **UC24, UC25**
+        **Quyền:** TRAINER của lịch (`allowedActions` có `ACCEPT`) · **UC16**
 
-        - Áp dụng đề xuất OPEN theo bảng ở tag "Lịch PT".
-        - Với INITIAL, COUNTER, RESCHEDULE: BE khóa dòng PT (`FOR UPDATE`), kiểm trùng lịch CONFIRMED của PT, của hội viên
-          và lớp của PT (`409 SCHEDULE_CONFLICT`), kiểm lại số buổi (`422 NO_SESSIONS_AVAILABLE`).
-        - Thứ tự kiểm: `409 STALE_VERSION` → `403 FORBIDDEN` → trùng lịch, số buổi.
-        - Thành công: `version + 1`, thông báo cho bên kia.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/VersionedActionRequest' }
-            example: { expectedVersion: 1 }
+        - Chỉ lịch `PENDING` và **chưa tới giờ bắt đầu**; sai thì `403 FORBIDDEN` kèm `details.allowedActions`.
+        - BE kiểm trùng với lịch `CONFIRMED` khác của PT hoặc hội viên (`409 SCHEDULE_CONFLICT`).
+        - Thành công: lịch `CONFIRMED`, thông báo cho hội viên. Không có body (CR-001 bỏ `expectedVersion`).
       responses:
         '200':
           description: Lịch sau khi đồng ý.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+              schema: { $ref: '#/components/schemas/Appointment' }
               examples:
                 AppointmentConfirmed: { $ref: '#/components/examples/AppointmentConfirmed' }
-        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Lịch vừa bị cập nhật, hoặc giờ bị trùng.
+          description: Giờ bị trùng với lịch đã xác nhận.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
               examples:
-                STALE_VERSION: { $ref: '#/components/examples/ErrStaleVersion' }
                 SCHEDULE_CONFLICT: { $ref: '#/components/examples/ErrScheduleConflict' }
-        '422':
-          description: Gói đã hết buổi có thể đặt.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                NO_SESSIONS_AVAILABLE: { $ref: '#/components/examples/ErrNoSessionsAvailable' }
 
   /appointments/{id}/reject:
     parameters:
       - $ref: '#/components/parameters/IdPath'
     post:
       tags: [Lịch PT]
-      operationId: rejectAppointmentProposal
-      summary: Từ chối đề xuất đang mở
+      operationId: rejectAppointment
+      summary: PT từ chối lịch
       description: |
-        **Quyền:** bên đang được hỏi (`allowedActions` có `REJECT`) · **UC24, UC25**
+        **Quyền:** TRAINER của lịch (`allowedActions` có `REJECT`) · **UC16**
 
-        - Bắt buộc `reason` (be-plan tuần 5: "reject có lý do"; lưu vào `rejectReason` của đề xuất).
-        - Từ chối INITIAL/COUNTER: lịch `REJECTED`, nhả buổi đang giữ. Từ chối RESCHEDULE/CANCEL: lịch giữ nguyên.
-        - Thứ tự kiểm: `409 STALE_VERSION` → `403 FORBIDDEN`. Thành công: `version + 1`, thông báo cho bên kia.
+        - Chỉ lịch `PENDING`; sai thì `403 FORBIDDEN` kèm `details.allowedActions`.
+        - Bắt buộc `reason` (không rỗng, tối đa 500 ký tự). BE ghi thêm vào `note` dạng
+          `Lý do từ chối: <reason>` ở dòng mới, không xóa ghi chú của hội viên.
+        - Thành công: lịch `REJECTED`, nhả buổi đang giữ, thông báo cho hội viên.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RejectProposalRequest' }
-            example: { expectedVersion: 1, reason: Tuần này tôi nghỉ phép }
+            schema: { $ref: '#/components/schemas/RejectAppointmentRequest' }
+            example: { reason: Tuần này tôi nghỉ phép }
       responses:
         '200':
           description: Lịch sau khi từ chối.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+              schema: { $ref: '#/components/schemas/Appointment' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Lịch vừa bị cập nhật.
+
+  /appointments/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [Lịch PT]
+      operationId: cancelAppointment
+      summary: Hủy lịch
+      description: |
+        **Quyền:** MEMBER hoặc TRAINER của lịch (`allowedActions` có `CANCEL`) · **UC16** · Mới ở 0.3.0 (CR-001)
+
+        - Hội viên hủy được lịch `PENDING` hoặc `CONFIRMED`; PT hủy được lịch `CONFIRMED`.
+        - Chỉ **trước giờ bắt đầu**; đã tới giờ thì `422 CANCELLATION_WINDOW_PASSED`.
+        - Trạng thái khác hoặc không phải người của lịch: `403 FORBIDDEN` kèm `details.allowedActions`.
+        - `reason` không bắt buộc; có thì BE ghi thêm vào `note` dạng `Lý do hủy: <reason>`.
+        - Thành công: lịch `CANCELLED`, nhả buổi đang giữ, thông báo cho bên kia. Không cần bên kia đồng ý.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelAppointmentRequest' }
+            example: { reason: Bận việc đột xuất }
+      responses:
+        '200':
+          description: Lịch sau khi hủy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Đã tới giờ bắt đầu, không hủy được nữa.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
               examples:
-                STALE_VERSION: { $ref: '#/components/examples/ErrStaleVersion' }
+                CANCELLATION_WINDOW_PASSED: { $ref: '#/components/examples/ErrCancellationWindowPassed' }
 
   /appointments/{id}/complete:
     parameters:
@@ -2075,35 +1559,28 @@ paths:
       operationId: completeAppointment
       summary: Xác nhận buổi đã tập hoặc vắng
       description: |
-        **Quyền:** PT của lịch, ADMIN · **UC27** · Quyết định 3
+        **Quyền:** PT của lịch, ADMIN · **UC18** · Quyết định 3
 
         - Chỉ lịch `CONFIRMED` và **đã qua `endsAt`**; chưa tới giờ thì `422 SESSION_NOT_ENDED`.
+          Trạng thái khác: `403 FORBIDDEN` kèm `details.allowedActions`.
         - `COMPLETED` (đã tập) hoặc `NO_SHOW` (vắng): **cả hai đều trừ 1 buổi**.
-        - Lưu người xác nhận và thời điểm. Đề xuất RESCHEDULE/CANCEL còn OPEN (nếu có) chuyển `SUPERSEDED` (Q20i).
-        - Thứ tự kiểm: `409 STALE_VERSION` → `403 FORBIDDEN` → `422 SESSION_NOT_ENDED`.
+        - Lưu người xác nhận (`completedBy`) và thời điểm (`completedAt`). Có `note` thì thay ghi chú của lịch.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CompleteAppointmentRequest' }
-            example: { result: COMPLETED, expectedVersion: 2, note: 'Tập tốt, tăng tạ squat' }
+            example: { result: COMPLETED, note: 'Tập tốt, tăng tạ squat' }
       responses:
         '200':
           description: Lịch sau khi xác nhận.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AppointmentDetail' }
+              schema: { $ref: '#/components/schemas/Appointment' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Lịch vừa bị cập nhật.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                STALE_VERSION: { $ref: '#/components/examples/ErrStaleVersion' }
         '422':
           description: Buổi tập chưa kết thúc.
           content:
@@ -2113,175 +1590,7 @@ paths:
                 SESSION_NOT_ENDED: { $ref: '#/components/examples/ErrSessionNotEnded' }
 
   # ---------------------------------------------------------------------------
-  # THEO DÕI TẬP (5)
-  # ---------------------------------------------------------------------------
-  /members/{id}/training-notes:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    get:
-      tags: [Theo dõi tập]
-      operationId: listTrainingNotes
-      summary: Ghi chú tình trạng, tiến độ của hội viên
-      description: |
-        **Quyền:** MEMBER (của mình), TRAINER (hội viên mình phụ trách), ADMIN · **UC29**
-
-        - `id` là `members.id`. MEMBER gọi `id` của người khác, PT gọi hội viên không phụ trách: `404 NOT_FOUND`.
-        - Sắp xếp: mới nhất trước.
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - name: planId
-          in: query
-          description: Chỉ lấy ghi chú gắn với kế hoạch này.
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          description: Danh sách ghi chú.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/TrainingNote' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                TrainingNoteList: { $ref: '#/components/examples/TrainingNoteList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    post:
-      tags: [Theo dõi tập]
-      operationId: createTrainingNote
-      summary: Ghi chú tình trạng, cập nhật tiến độ
-      description: |
-        **Quyền:** TRAINER (hội viên mình phụ trách) · **UC29**
-
-        - `planId` (không bắt buộc) phải là kế hoạch của hội viên này.
-        - Có cả `planId` và `progressPercent` thì BE cập nhật luôn `progressPercent` của kế hoạch đó.
-
-        Chỉ PT ghi; Admin chỉ xem ghi chú (Q20h).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateTrainingNoteRequest' }
-            example:
-              content: Đầu gối trái hơi đau, giảm tạ squat còn 40kg.
-              planId: dddddddd-dddd-4ddd-8ddd-dddddddddddd
-              progressPercent: 35
-      responses:
-        '201':
-          description: Đã ghi chú.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainingNote' }
-              examples:
-                TrainingNote: { $ref: '#/components/examples/TrainingNote' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /members/{id}/training-plans:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    get:
-      tags: [Theo dõi tập]
-      operationId: listTrainingPlans
-      summary: Kế hoạch tập của hội viên
-      description: |
-        **Quyền:** MEMBER (của mình), TRAINER (hội viên mình phụ trách), ADMIN · **UC30**
-
-        `id` là `members.id`. Sắp xếp: cập nhật gần nhất trước.
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-      responses:
-        '200':
-          description: Danh sách kế hoạch.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/TrainingPlan' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                TrainingPlanList: { $ref: '#/components/examples/TrainingPlanList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    post:
-      tags: [Theo dõi tập]
-      operationId: createTrainingPlan
-      summary: Lập kế hoạch tập
-      description: |
-        **Quyền:** TRAINER (hội viên mình phụ trách) · **UC30**
-
-        Kế hoạch mới có `progressPercent = 0` nếu không gửi. Admin chỉ xem, không lập kế hoạch (Q20h).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateTrainingPlanRequest' }
-            example:
-              title: Giảm 5kg trong 8 tuần
-              exercises:
-                - { name: Squat, sets: 4, reps: 10, weightKg: 50, durationMinutes: null, note: null }
-                - { name: Chạy bộ, sets: null, reps: null, weightKg: null, durationMinutes: 20, note: Nhịp tim 130–150 }
-      responses:
-        '201':
-          description: Đã lập kế hoạch.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainingPlan' }
-              examples:
-                TrainingPlan: { $ref: '#/components/examples/TrainingPlan' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /training-plans/{id}:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    patch:
-      tags: [Theo dõi tập]
-      operationId: updateTrainingPlan
-      summary: Sửa kế hoạch tập, cập nhật tiến độ
-      description: |
-        **Quyền:** TRAINER đã lập kế hoạch (và vẫn phụ trách hội viên) · **UC30**
-
-        Chỉ gửi field muốn đổi. Gửi `exercises` là **thay cả danh sách**. Admin không sửa được (Q20h).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdateTrainingPlanRequest' }
-            example: { progressPercent: 50 }
-      responses:
-        '200':
-          description: Kế hoạch sau khi sửa.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainingPlan' }
-              examples:
-                TrainingPlan: { $ref: '#/components/examples/TrainingPlan' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  # ---------------------------------------------------------------------------
-  # TÀI KHOẢN (6)
+  # TÀI KHOẢN (5) · UC19
   # ---------------------------------------------------------------------------
   /users:
     get:
@@ -2289,7 +1598,7 @@ paths:
       operationId: listUsers
       summary: Danh sách tài khoản
       description: |
-        **Quyền:** ADMIN · **UC31**
+        **Quyền:** ADMIN · **UC19**
 
         Mặc định trả mọi vai trò; lọc bằng `role`. Hội viên nên xem ở `GET /members` (có thêm thông tin gói).
       parameters:
@@ -2328,10 +1637,10 @@ paths:
       operationId: createUser
       summary: Tạo tài khoản Staff hoặc PT
       description: |
-        **Quyền:** ADMIN · **UC32**
+        **Quyền:** ADMIN · **UC19**
 
-        - `role` là `STAFF` hoặc `TRAINER` (UC32). Hội viên tạo ở `POST /members`; muốn có Admin mới thì
-          tạo Staff rồi đổi vai trò (`PATCH /users/{id}/role`).
+        - `role` là `STAFF` hoặc `TRAINER`. Hội viên tạo ở `POST /members`. Không đổi được vai trò sau khi tạo
+          (CR-001 bỏ `PATCH /users/{id}/role`).
         - Admin đặt mật khẩu ban đầu và báo cho nhân viên; nhân viên tự đổi bằng `POST /auth/change-password`.
         - `TRAINER`: gửi kèm `trainer` (chuyên môn, giới thiệu, kinh nghiệm); BE tạo hồ sơ PT.
         - `STAFF`: có thể gửi `shift` (ca làm).
@@ -2378,7 +1687,7 @@ paths:
       operationId: getUser
       summary: Xem chi tiết tài khoản
       description: |
-        **Quyền:** ADMIN · **UC31**
+        **Quyền:** ADMIN · **UC19**
       responses:
         '200':
           description: Chi tiết tài khoản.
@@ -2395,11 +1704,11 @@ paths:
       operationId: updateUser
       summary: Sửa thông tin tài khoản
       description: |
-        **Quyền:** ADMIN · **UC33**
+        **Quyền:** ADMIN · **UC19**
 
         - Chỉ gửi field muốn đổi. `shift` chỉ áp dụng cho STAFF.
         - Chuyên môn, giới thiệu của PT sửa ở `PATCH /trainers/{id}`.
-        - Không đổi vai trò, trạng thái ở đây (dùng `/role`, `/status`).
+        - Không đổi vai trò; trạng thái đổi ở `PATCH /users/{id}/status`.
       requestBody:
         required: true
         content:
@@ -2433,12 +1742,12 @@ paths:
       operationId: updateUserStatus
       summary: Khóa hoặc mở khóa tài khoản
       description: |
-        **Quyền:** ADMIN · **UC34**
+        **Quyền:** ADMIN · **UC19**
 
         - `LOCKED`: người đó bị đăng xuất khỏi mọi thiết bị ngay (tăng `token_version`) và không đăng nhập được
           (`403 ACCOUNT_LOCKED`).
         - `ACTIVE`: mở khóa.
-        - Bắt buộc `reason`. Ghi `audit_logs`.
+        - `reason` không bắt buộc (CR-001).
         - Admin không tự khóa chính mình: `403 FORBIDDEN`.
       requestBody:
         required: true
@@ -2457,316 +1766,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /users/{id}/role:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    patch:
-      tags: [Tài khoản]
-      operationId: updateUserRole
-      summary: Đổi vai trò
-      description: |
-        **Quyền:** ADMIN · **UC35**
-
-        - Chỉ đổi giữa `ADMIN`, `STAFF`, `TRAINER`. Đổi từ hoặc sang `MEMBER`: `422 ROLE_CHANGE_NOT_ALLOWED`.
-        - Đổi PT sang vai trò khác khi PT còn lịch hoặc lớp trong tương lai: `422 ROLE_CHANGE_NOT_ALLOWED`.
-        - Đổi sang `TRAINER`: BE tạo hồ sơ PT trống (sửa sau ở `PATCH /trainers/{id}`).
-        - Người bị đổi vai trò bị đăng xuất khỏi mọi thiết bị. Bắt buộc `reason`. Ghi `audit_logs`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdateUserRoleRequest' }
-            example: { role: STAFF, reason: Chuyển sang làm quầy }
-      responses:
-        '200':
-          description: Tài khoản sau khi đổi vai trò.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/User' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422':
-          description: Không đổi được vai trò cho tài khoản này.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                ROLE_CHANGE_NOT_ALLOWED: { $ref: '#/components/examples/ErrRoleChangeNotAllowed' }
-
   # ---------------------------------------------------------------------------
-  # LỚP HỌC (7)
-  # ---------------------------------------------------------------------------
-  /classes:
-    get:
-      tags: [Lớp học]
-      operationId: listClasses
-      summary: Danh sách lớp
-      description: |
-        **Quyền:** Public · **UC26, UC37**
-
-        - Không gửi `from` thì lấy từ hôm nay. Khách, hội viên chỉ thấy lớp `SCHEDULED`; Admin thấy cả `CANCELLED`
-          và lọc được theo `status`.
-        - `trainerId`: lịch dạy lớp của một PT (PT xem cùng lịch PT, UC26).
-        - `mine=true`: chỉ lớp hội viên đang đăng ký (màn "Lớp của tôi"); chỉ MEMBER dùng được.
-        - Đã đăng nhập bằng MEMBER thì mỗi lớp có `myEnrollment`; người khác là `null`.
-        - Sắp xếp: `startsAt` sớm nhất trước.
-      security:
-        - {}
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - $ref: '#/components/parameters/FromDate'
-        - $ref: '#/components/parameters/ToDate'
-        - name: trainerId
-          in: query
-          description: Lọc theo PT dạy lớp (`trainers.id`).
-          schema: { type: string, format: uuid }
-        - name: mine
-          in: query
-          description: "`true` chỉ lớp tôi đang đăng ký (REGISTERED). Chỉ MEMBER."
-          schema: { type: boolean }
-        - name: status
-          in: query
-          description: Chỉ Admin dùng được.
-          schema: { $ref: '#/components/schemas/ClassStatus' }
-      responses:
-        '200':
-          description: Danh sách lớp.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/GymClass' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                GymClassYogaList: { $ref: '#/components/examples/GymClassYogaList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-    post:
-      tags: [Lớp học]
-      operationId: createClass
-      summary: Tạo lớp
-      description: |
-        **Quyền:** ADMIN · **UC36** · Quyết định 11, 15
-
-        - Tạo từng buổi; nút "nhân bản sang tuần sau" của FE gọi lại endpoint này với giờ mới.
-        - `cancelBeforeMinutes` không gửi thì mặc định 120.
-        - PT dạy lớp trùng lịch CONFIRMED hoặc lớp khác của PT đó: `409 SCHEDULE_CONFLICT` (BE khóa dòng PT khi kiểm).
-        - PT phải đang `ACTIVE`, `startsAt` ở tương lai, `endsAt` sau `startsAt`; sai thì `400 VALIDATION_ERROR`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateClassRequest' }
-            example:
-              name: Yoga buổi tối
-              description: Yoga cơ bản cho người mới.
-              trainerId: 66666666-6666-4666-8666-666666666666
-              capacity: 15
-              startsAt: '2026-11-05T19:00:00+07:00'
-              endsAt: '2026-11-05T20:00:00+07:00'
-              cancelBeforeMinutes: 120
-      responses:
-        '201':
-          description: Đã tạo lớp.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/GymClass' }
-              examples:
-                GymClassYoga: { $ref: '#/components/examples/GymClassYoga' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409':
-          description: PT bị trùng lịch.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                SCHEDULE_CONFLICT: { $ref: '#/components/examples/ErrScheduleConflict' }
-
-  /classes/{id}:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    get:
-      tags: [Lớp học]
-      operationId: getClass
-      summary: Xem chi tiết lớp
-      description: |
-        **Quyền:** Public · **UC37**
-
-        `cancelDeadline` (hạn hủy đăng ký) BE tính sẵn từ `startsAt` − `cancelBeforeMinutes`.
-      security:
-        - {}
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Chi tiết lớp.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/GymClass' }
-              examples:
-                GymClassYoga: { $ref: '#/components/examples/GymClassYoga' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    patch:
-      tags: [Lớp học]
-      operationId: updateClass
-      summary: Sửa lớp, đổi PT, đổi sức chứa hoặc hủy lớp
-      description: |
-        **Quyền:** ADMIN · **UC36**
-
-        - Chỉ gửi field muốn đổi. Đổi PT hoặc giờ thì kiểm trùng như khi tạo (`409 SCHEDULE_CONFLICT`).
-        - `capacity` không nhỏ hơn số người đang đăng ký: `400 VALIDATION_ERROR` (Q20i).
-        - Hủy lớp: `status: CANCELLED`, gửi thông báo cho người đã đăng ký (be-plan tuần 7). Không mở lại lớp đã hủy,
-          tạo lớp mới (Q20i).
-        - Hủy lớp thì các đăng ký `REGISTERED` chuyển `CANCELLED` và người đăng ký nhận thông báo (Q20a).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/UpdateClassRequest' }
-            examples:
-              capacity:
-                summary: Tăng sức chứa
-                value: { capacity: 20 }
-              cancel:
-                summary: Hủy lớp
-                value: { status: CANCELLED }
-      responses:
-        '200':
-          description: Lớp sau khi sửa.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/GymClass' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: PT bị trùng lịch.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                SCHEDULE_CONFLICT: { $ref: '#/components/examples/ErrScheduleConflict' }
-
-  /classes/{id}/enrollments:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    post:
-      tags: [Lớp học]
-      operationId: enrollClass
-      summary: Đăng ký lớp
-      description: |
-        **Quyền:** MEMBER · **UC37**
-
-        - Không có body. BE khóa dòng lớp (`FOR UPDATE`) khi kiểm chỗ.
-        - Cần gói `ACTIVE` có quyền vào lớp: không có thì `422 NO_CLASS_BENEFIT`.
-        - Lớp đủ chỗ: `409 CLASS_FULL`.
-        - Đã đăng ký rồi (gửi lặp): trả `200` với đăng ký hiện tại.
-
-        - Lớp đã hủy hoặc đã bắt đầu: `409 CLASS_NOT_OPEN` (Q21).
-      responses:
-        '200':
-          description: Đã đăng ký từ trước.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ClassEnrollment' }
-        '201':
-          description: Đã đăng ký.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ClassEnrollment' }
-              examples:
-                ClassEnrollmentRegistered: { $ref: '#/components/examples/ClassEnrollmentRegistered' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Lớp đã đủ chỗ, hoặc đã hủy/đã bắt đầu.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                CLASS_FULL: { $ref: '#/components/examples/ErrClassFull' }
-                CLASS_NOT_OPEN: { $ref: '#/components/examples/ErrClassNotOpen' }
-        '422':
-          description: Gói không gồm quyền vào lớp.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                NO_CLASS_BENEFIT: { $ref: '#/components/examples/ErrNoClassBenefit' }
-    get:
-      tags: [Lớp học]
-      operationId: listClassEnrollments
-      summary: Danh sách đăng ký của lớp
-      description: |
-        **Quyền:** ADMIN, STAFF, TRAINER dạy lớp này · **UC38**
-
-        - PT không dạy lớp này: `404 NOT_FOUND`.
-        - Không gửi `status` thì trả cả đăng ký đã hủy. Sắp xếp: đăng ký sớm nhất trước.
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - name: status
-          in: query
-          schema: { $ref: '#/components/schemas/EnrollmentStatus' }
-      responses:
-        '200':
-          description: Danh sách đăng ký.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/ClassEnrollment' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                ClassEnrollmentList: { $ref: '#/components/examples/ClassEnrollmentList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /classes/{id}/enrollments/me:
-    parameters:
-      - $ref: '#/components/parameters/IdPath'
-    delete:
-      tags: [Lớp học]
-      operationId: cancelMyClassEnrollment
-      summary: Hủy đăng ký lớp của tôi
-      description: |
-        **Quyền:** MEMBER · **UC37**
-
-        - Chỉ hủy trước `cancelDeadline` của lớp; quá hạn thì `422 CANCELLATION_WINDOW_PASSED`.
-        - Không có đăng ký `REGISTERED` ở lớp này: `404 NOT_FOUND`.
-        - Hủy rồi đăng ký lại thì tạo đăng ký mới.
-      responses:
-        '204':
-          description: Đã hủy đăng ký.
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422':
-          description: Đã quá hạn hủy.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-              examples:
-                CANCELLATION_WINDOW_PASSED: { $ref: '#/components/examples/ErrCancellationWindowPassed' }
-
-  # ---------------------------------------------------------------------------
-  # BÁO CÁO (4)
+  # BÁO CÁO (2) · UC20
   # ---------------------------------------------------------------------------
   /reports/overview:
     get:
@@ -2774,7 +1775,7 @@ paths:
       operationId: getReportOverview
       summary: Thống kê tổng quan
       description: |
-        **Quyền:** ADMIN · **UC40**
+        **Quyền:** ADMIN · **UC20**
 
         - Không gửi `from`, `to` thì lấy tháng hiện tại.
         - `totalMembers`: số hội viên có gói ACTIVE **hôm nay** (không phụ thuộc khoảng ngày).
@@ -2803,7 +1804,7 @@ paths:
       operationId: getReportRevenue
       summary: Báo cáo doanh thu theo ngày, tháng, năm và theo gói
       description: |
-        **Quyền:** ADMIN · **UC39** · Quyết định 19
+        **Quyền:** ADMIN · **UC20** · Quyết định 19
 
         - Doanh thu = tổng `amount` của payment `SUCCESS`, theo ngày `paidAt` (giờ Việt Nam).
         - Không gửi `from`, `to` thì lấy tháng hiện tại. `groupBy` mặc định `DAY`.
@@ -2827,86 +1828,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
-  /reports/expiring-subscriptions:
-    get:
-      tags: [Báo cáo]
-      operationId: listExpiringSubscriptions
-      summary: Gói sắp hết hạn
-      description: |
-        **Quyền:** ADMIN · **UC40**
-
-        Gói `ACTIVE` có `endsOn` trong `days` ngày tới (tính cả hôm nay), mặc định 7. Sắp xếp: hết hạn sớm nhất trước.
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
-        - name: days
-          in: query
-          description: Số ngày tới.
-          schema: { type: integer, minimum: 1, maximum: 90, default: 7 }
-      responses:
-        '200':
-          description: Danh sách gói sắp hết hạn.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/Subscription' }
-                  meta: { $ref: '#/components/schemas/PageMeta' }
-              examples:
-                SubscriptionPtList: { $ref: '#/components/examples/SubscriptionPtList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
-  /reports/export:
-    get:
-      tags: [Báo cáo]
-      operationId: exportReport
-      summary: Xuất báo cáo Excel
-      description: |
-        **Quyền:** ADMIN · **UC41**
-
-        - `report` chọn báo cáo; các tham số khác giống endpoint báo cáo tương ứng.
-        - Trả file `.xlsx`. FE tải bằng `fetch` (kèm header `Authorization`) rồi lưu blob; tên file lấy từ
-          header `Content-Disposition`.
-        - Tên cột trong file bằng tiếng Việt (quyết định 18).
-      parameters:
-        - name: report
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [overview, revenue, expiring-subscriptions]
-        - $ref: '#/components/parameters/FromDate'
-        - $ref: '#/components/parameters/ToDate'
-        - name: groupBy
-          in: query
-          description: Chỉ dùng với `report=revenue`.
-          schema: { $ref: '#/components/schemas/ReportGroupBy' }
-        - name: days
-          in: query
-          description: Chỉ dùng với `report=expiring-subscriptions`.
-          schema: { type: integer, minimum: 1, maximum: 90, default: 7 }
-      responses:
-        '200':
-          description: File Excel.
-          headers:
-            Content-Disposition:
-              description: Tên file, ví dụ `attachment; filename="doanh-thu_2026-10-01_2026-10-31.xlsx"`.
-              schema: { type: string }
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema: { type: string, format: binary }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
   # ---------------------------------------------------------------------------
-  # THÔNG BÁO (3)
+  # THÔNG BÁO (2) · UC20
   # ---------------------------------------------------------------------------
   /notifications:
     get:
@@ -2914,7 +1837,7 @@ paths:
       operationId: listNotifications
       summary: Thông báo của tôi
       description: |
-        **Quyền:** Đã đăng nhập (của mình) · **UC42**
+        **Quyền:** Đã đăng nhập (của mình) · **UC20**
 
         - `meta.unreadCount`: tổng số chưa đọc (không phụ thuộc bộ lọc), dùng cho số trên chuông.
         - Sắp xếp: mới nhất trước.
@@ -2951,7 +1874,7 @@ paths:
       operationId: markNotificationRead
       summary: Đánh dấu đã đọc
       description: |
-        **Quyền:** Đã đăng nhập (thông báo của mình) · **UC42**
+        **Quyền:** Đã đăng nhập (thông báo của mình) · **UC20**
 
         Không có body. Gửi lặp khi đã đọc: trả `200` với thông báo hiện tại.
       responses:
@@ -2962,38 +1885,6 @@ paths:
               schema: { $ref: '#/components/schemas/Notification' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
-
-  /notifications/broadcast:
-    post:
-      tags: [Thông báo]
-      operationId: broadcastNotification
-      summary: Gửi thông báo chủ động
-      description: |
-        **Quyền:** ADMIN · **UC43** · Quyết định 2 (chỉ trong ứng dụng)
-
-        - Gửi cho mọi tài khoản `ACTIVE` thuộc các vai trò trong `roles`.
-        - Trả số người nhận.
-
-        - Chọn người nhận theo vai trò (Q20g), không có nhóm "hội viên có gói ACTIVE".
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/BroadcastRequest' }
-            example:
-              title: Nghỉ lễ 20/11
-              body: Phòng tập đóng cửa ngày 20/11. Chúc quý hội viên ngày lễ vui vẻ.
-              roles: [MEMBER]
-      responses:
-        '202':
-          description: Đã tạo thông báo cho người nhận.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/BroadcastResponse' }
-              example: { recipientCount: 30 }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ---------------------------------------------------------------------------
   # VẬN HÀNH (1)
@@ -3184,22 +2075,14 @@ components:
       type: string
       enum: [PENDING, PAID, CANCELLED, EXPIRED]
       description: PENDING chờ thanh toán · PAID đã trả · CANCELLED đã hủy · EXPIRED quá hạn thanh toán.
-    PaymentMethod:
-      type: string
-      enum: [VNPAY, CASH]
-      description: VNPAY thanh toán online sandbox · CASH tiền mặt tại quầy.
     PaymentStatus:
       type: string
       enum: [PENDING, SUCCESS, FAILED]
       description: PENDING đang chờ · SUCCESS thành công · FAILED thất bại hoặc bị thay bằng lần trả khác.
     SubscriptionStatus:
       type: string
-      enum: [ACTIVE, FROZEN, EXPIRED, CANCELLED]
-      description: ACTIVE còn hiệu lực · FROZEN đang bảo lưu · EXPIRED hết hạn · CANCELLED Admin hủy.
-    CheckInMethod:
-      type: string
-      enum: [QR, PHONE]
-      description: Cách check-in.
+      enum: [ACTIVE, EXPIRED, CANCELLED]
+      description: ACTIVE còn hiệu lực · EXPIRED hết hạn · CANCELLED Admin hủy.
     CheckoutType:
       type: string
       enum: [SELF, STAFF, AUTO]
@@ -3208,32 +2091,12 @@ components:
       type: string
       enum: [PENDING, CONFIRMED, REJECTED, CANCELLED, COMPLETED, NO_SHOW]
       description: |
-        PENDING đang thương lượng · CONFIRMED đã chốt · REJECTED bị từ chối · CANCELLED đã hủy (không trừ buổi) ·
+        PENDING chờ PT trả lời · CONFIRMED đã chốt · REJECTED bị từ chối · CANCELLED đã hủy (không trừ buổi) ·
         COMPLETED đã tập · NO_SHOW vắng (vẫn trừ 1 buổi).
-    PartyRole:
-      type: string
-      enum: [MEMBER, TRAINER]
-      description: Một trong hai bên của lịch PT.
-    ProposalKind:
-      type: string
-      enum: [INITIAL, COUNTER, RESCHEDULE, CANCEL]
-      description: INITIAL yêu cầu đầu · COUNTER đề xuất giờ khác · RESCHEDULE xin đổi lịch đã chốt · CANCEL xin hủy lịch đã chốt.
-    ProposalStatus:
-      type: string
-      enum: [OPEN, ACCEPTED, REJECTED, SUPERSEDED]
-      description: OPEN đang chờ trả lời · ACCEPTED được đồng ý · REJECTED bị từ chối · SUPERSEDED bị thay bằng đề xuất khác.
     AppointmentAction:
       type: string
-      enum: [ACCEPT, REJECT, COUNTER, RESCHEDULE, CANCEL, COMPLETE]
+      enum: [ACCEPT, REJECT, CANCEL, COMPLETE]
       description: Hành động người gọi được làm trên lịch; FE hiện nút theo danh sách này.
-    ClassStatus:
-      type: string
-      enum: [SCHEDULED, CANCELLED]
-      description: SCHEDULED sắp diễn ra hoặc đã diễn ra · CANCELLED Admin đã hủy.
-    EnrollmentStatus:
-      type: string
-      enum: [REGISTERED, CANCELLED]
-      description: REGISTERED đang đăng ký · CANCELLED đã hủy.
     ReportGroupBy:
       type: string
       enum: [DAY, MONTH, YEAR]
@@ -3250,33 +2113,19 @@ components:
         - INVALID_CREDENTIALS
         - ACCOUNT_LOCKED
         - ACCOUNT_TEMPORARILY_LOCKED
-        - ACTIVATION_REQUIRED
         - PHONE_DUPLICATED
         - EMAIL_DUPLICATED
-        - TOKEN_EXPIRED
-        - INVALID_FILE
         - PENDING_ORDER_EXISTS
         - CASH_AMOUNT_MISMATCH
         - NO_ACTIVE_SUBSCRIPTION
         - SUBSCRIPTION_EXPIRED
-        - SUBSCRIPTION_FROZEN
-        - SUBSCRIPTION_NOT_ACTIVE
-        - SUBSCRIPTION_NOT_FROZEN
         - ALREADY_CHECKED_IN
-        - INVALID_QR
-        - FREEZE_BLOCKED_BY_APPOINTMENTS
         - SCHEDULE_CONFLICT
-        - STALE_VERSION
         - NO_SESSIONS_AVAILABLE
         - OUTSIDE_SUBSCRIPTION_PERIOD
         - SESSION_NOT_ENDED
-        - NO_CLASS_BENEFIT
-        - CLASS_FULL
         - CANCELLATION_WINDOW_PASSED
-        - ROLE_CHANGE_NOT_ALLOWED
         - ORDER_NOT_PENDING
-        - FREEZE_LIMIT_REACHED
-        - CLASS_NOT_OPEN
         - RATE_LIMITED
         - INTERNAL_ERROR
 
@@ -3342,7 +2191,7 @@ components:
           type: [string, 'null']
           format: email
           maxLength: 255
-          description: Không bắt buộc (Q15). Có email thì tự đặt lại mật khẩu được.
+          description: Không bắt buộc (Q15).
         dob:
           oneOf:
             - $ref: '#/components/schemas/DateOnly'
@@ -3360,30 +2209,11 @@ components:
           minLength: 1
           description: Không kiểm độ dài khi đăng nhập, chỉ so với mật khẩu đã lưu.
       additionalProperties: false
-    ForgotPasswordRequest:
-      type: object
-      required: [phone]
-      properties:
-        phone: { $ref: '#/components/schemas/Phone' }
-      additionalProperties: false
-    ResetPasswordRequest:
-      type: object
-      required: [token, newPassword]
-      properties:
-        token: { type: string, minLength: 1, description: Lấy từ tham số `token` trên link trong email. }
-        newPassword: { $ref: '#/components/schemas/Password' }
-      additionalProperties: false
     ChangePasswordRequest:
       type: object
       required: [currentPassword, newPassword]
       properties:
         currentPassword: { type: string, minLength: 1 }
-        newPassword: { $ref: '#/components/schemas/Password' }
-      additionalProperties: false
-    DeskResetPasswordRequest:
-      type: object
-      required: [newPassword]
-      properties:
         newPassword: { $ref: '#/components/schemas/Password' }
       additionalProperties: false
     AuthSession:
@@ -3397,19 +2227,18 @@ components:
     SessionUser:
       type: object
       description: Thông tin tối thiểu để FE dựng giao diện theo vai trò. Muốn đủ thì gọi `GET /me`.
-      required: [id, fullName, role, phone, email, avatarUrl]
+      required: [id, fullName, role, phone, email]
       properties:
         id: { type: string, format: uuid, description: '`users.id`' }
         fullName: { type: string }
         role: { $ref: '#/components/schemas/Role' }
         phone: { $ref: '#/components/schemas/Phone' }
         email: { type: [string, 'null'], format: email }
-        avatarUrl: { type: [string, 'null'] }
 
     # ----- Hồ sơ -----
     Me:
       type: object
-      required: [id, fullName, phone, email, dob, avatarUrl, role, status, shift, member, trainer, createdAt]
+      required: [id, fullName, phone, email, dob, role, status, shift, member, trainer, createdAt]
       properties:
         id: { type: string, format: uuid, description: '`users.id`' }
         fullName: { type: string }
@@ -3419,7 +2248,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DateOnly'
             - type: 'null'
-        avatarUrl: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/Role' }
         status: { $ref: '#/components/schemas/UserStatus' }
         shift: { type: [string, 'null'], description: 'Ca làm, chỉ STAFF có.' }
@@ -3436,11 +2264,10 @@ components:
         createdAt: { $ref: '#/components/schemas/DateTime' }
     MyMemberProfile:
       type: object
-      required: [id, memberCode, qrToken, hasActiveSubscription]
+      required: [id, memberCode, hasActiveSubscription]
       properties:
         id: { type: string, format: uuid, description: '`members.id`' }
         memberCode: { type: string, description: Mã hội viên in trên thẻ. }
-        qrToken: { type: string, description: Nội dung FE dùng để vẽ mã QR. Chỉ chủ tài khoản thấy. }
         hasActiveSubscription:
           type: boolean
           description: "`true` là hội viên (có gói ACTIVE); `false` là khách hàng."
@@ -3463,7 +2290,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DateOnly'
             - type: 'null'
-        avatarUrl: { type: [string, 'null'], description: Lấy từ `POST /uploads/avatar`; `null` để bỏ ảnh. }
         trainer:
           type: object
           description: Chỉ TRAINER gửi.
@@ -3474,21 +2300,11 @@ components:
             experienceYears: { type: [integer, 'null'], minimum: 0, maximum: 60 }
           additionalProperties: false
       additionalProperties: false
-    QrTokenResponse:
-      type: object
-      required: [qrToken]
-      properties:
-        qrToken: { type: string }
-    AvatarUploadResponse:
-      type: object
-      required: [avatarUrl]
-      properties:
-        avatarUrl: { type: string }
 
     # ----- Gói -----
     Package:
       type: object
-      required: [id, name, description, type, price, durationValue, durationUnit, totalSessions, sessionMinutes, includesClass, benefits, status]
+      required: [id, name, description, type, price, durationValue, durationUnit, totalSessions, sessionMinutes, benefits, status]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -3499,12 +2315,11 @@ components:
         durationUnit: { $ref: '#/components/schemas/DurationUnit' }
         totalSessions: { type: [integer, 'null'], minimum: 1, description: Số buổi PT. `null` với gói GYM. }
         sessionMinutes: { type: [integer, 'null'], minimum: 15, description: Số phút mỗi buổi PT. `null` với gói GYM. }
-        includesClass: { type: boolean, description: Có quyền tham gia lớp nhóm. }
         benefits: { type: array, items: { type: string }, description: Danh sách quyền lợi để hiển thị. }
         status: { $ref: '#/components/schemas/PackageStatus' }
     CreatePackageRequest:
       type: object
-      required: [name, type, price, durationValue, durationUnit, includesClass]
+      required: [name, type, price, durationValue, durationUnit]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         description: { type: [string, 'null'], maxLength: 2000 }
@@ -3514,7 +2329,6 @@ components:
         durationUnit: { $ref: '#/components/schemas/DurationUnit' }
         totalSessions: { type: [integer, 'null'], minimum: 1, description: Bắt buộc với PT. }
         sessionMinutes: { type: [integer, 'null'], minimum: 15, description: Bắt buộc với PT. }
-        includesClass: { type: boolean }
         benefits: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, default: [] }
       additionalProperties: false
     UpdatePackageRequest:
@@ -3529,7 +2343,6 @@ components:
         durationUnit: { $ref: '#/components/schemas/DurationUnit' }
         totalSessions: { type: [integer, 'null'], minimum: 1 }
         sessionMinutes: { type: [integer, 'null'], minimum: 15 }
-        includesClass: { type: boolean }
         benefits: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20 }
         status: { $ref: '#/components/schemas/PackageStatus' }
       additionalProperties: false
@@ -3555,7 +2368,7 @@ components:
       additionalProperties: false
     OrderQuote:
       type: object
-      required: [packageId, packageName, type, price, total, durationValue, durationUnit, totalSessions, sessionMinutes, includesClass, startsOn, endsOn, renewalOf]
+      required: [packageId, packageName, type, price, total, durationValue, durationUnit, totalSessions, sessionMinutes, startsOn, endsOn, renewalOf]
       properties:
         packageId: { type: string, format: uuid }
         packageName: { type: string }
@@ -3566,7 +2379,6 @@ components:
         durationUnit: { $ref: '#/components/schemas/DurationUnit' }
         totalSessions: { type: [integer, 'null'] }
         sessionMinutes: { type: [integer, 'null'] }
-        includesClass: { type: boolean }
         startsOn: { $ref: '#/components/schemas/DateOnly' }
         endsOn:
           $ref: '#/components/schemas/DateOnly'
@@ -3575,14 +2387,13 @@ components:
     OrderTerms:
       type: object
       description: Điều khoản gói **chụp lại lúc tạo đơn**. Không đổi khi Admin sửa gói.
-      required: [price, durationValue, durationUnit, totalSessions, sessionMinutes, includesClass]
+      required: [price, durationValue, durationUnit, totalSessions, sessionMinutes]
       properties:
         price: { $ref: '#/components/schemas/Money' }
         durationValue: { type: integer }
         durationUnit: { $ref: '#/components/schemas/DurationUnit' }
         totalSessions: { type: [integer, 'null'] }
         sessionMinutes: { type: [integer, 'null'] }
-        includesClass: { type: boolean }
     Order:
       type: object
       required: [id, member, package, renewalOf, terms, startsOn, endsOn, total, status, expiresAt, paidAt, receiptNo, subscriptionId, createdBy, createdAt, payments, receipt]
@@ -3611,7 +2422,7 @@ components:
           description: Thời điểm tạo đơn (cột `orders.created_at`, thêm theo Q16).
         payments:
           type: array
-          description: Các lần thanh toán của đơn, mới nhất trước.
+          description: Các lần thanh toán của đơn, mới nhất trước. Đơn mới có đúng 1 payment `PENDING`.
           items: { $ref: '#/components/schemas/PaymentSummary' }
         receipt:
           description: Biên lai nội bộ, chỉ có khi PAID.
@@ -3621,7 +2432,7 @@ components:
     Receipt:
       type: object
       description: Đủ thông tin để FE in biên lai bằng trình duyệt (quyết định 7).
-      required: [receiptNo, paidAt, memberName, memberCode, memberPhone, packageName, startsOn, endsOn, amount, method, collectedBy]
+      required: [receiptNo, paidAt, memberName, memberCode, memberPhone, packageName, startsOn, endsOn, amount, collectedBy]
       properties:
         receiptNo: { type: string }
         paidAt: { $ref: '#/components/schemas/DateTime' }
@@ -3632,9 +2443,8 @@ components:
         startsOn: { $ref: '#/components/schemas/DateOnly' }
         endsOn: { $ref: '#/components/schemas/DateOnly' }
         amount: { $ref: '#/components/schemas/Money' }
-        method: { $ref: '#/components/schemas/PaymentMethod' }
         collectedBy:
-          description: Nhân viên thu tiền mặt; `null` với VNPay.
+          description: Nhân viên thu tiền mặt.
           oneOf:
             - $ref: '#/components/schemas/UserRef'
             - type: 'null'
@@ -3645,12 +2455,6 @@ components:
       additionalProperties: false
 
     # ----- Thanh toán -----
-    CreatePaymentRequest:
-      type: object
-      required: [method]
-      properties:
-        method: { $ref: '#/components/schemas/PaymentMethod' }
-      additionalProperties: false
     ConfirmCashRequest:
       type: object
       required: [receivedAmount]
@@ -3661,10 +2465,9 @@ components:
       additionalProperties: false
     PaymentSummary:
       type: object
-      required: [id, method, amount, status, paidAt, createdAt]
+      required: [id, amount, status, paidAt, createdAt]
       properties:
         id: { type: string, format: uuid }
-        method: { $ref: '#/components/schemas/PaymentMethod' }
         amount: { $ref: '#/components/schemas/Money' }
         status: { $ref: '#/components/schemas/PaymentStatus' }
         paidAt:
@@ -3676,20 +2479,14 @@ components:
           description: Thời điểm tạo giao dịch (cột `payments.created_at`, thêm theo Q16).
     Payment:
       type: object
-      required: [id, orderId, member, method, amount, status, merchantRef, gatewayTxnId, checkoutUrl, confirmedBy, paidAt, createdAt]
+      description: Một lần thanh toán tiền mặt của đơn.
+      required: [id, orderId, member, amount, status, confirmedBy, paidAt, createdAt]
       properties:
         id: { type: string, format: uuid }
         orderId: { type: string, format: uuid }
         member: { $ref: '#/components/schemas/MemberRef' }
-        method: { $ref: '#/components/schemas/PaymentMethod' }
         amount: { $ref: '#/components/schemas/Money' }
         status: { $ref: '#/components/schemas/PaymentStatus' }
-        merchantRef: { type: string, description: 'Mã giao dịch phía mình, gửi sang VNPay là `vnp_TxnRef`.' }
-        gatewayTxnId: { type: [string, 'null'], description: Mã giao dịch phía VNPay. }
-        checkoutUrl:
-          type: [string, 'null']
-          format: uri
-          description: Chỉ có ở response tạo payment VNPAY; FE chuyển trình duyệt sang đây. Các chỗ khác là `null`.
         confirmedBy:
           description: Staff xác nhận tiền mặt.
           oneOf:
@@ -3702,35 +2499,21 @@ components:
         createdAt:
           $ref: '#/components/schemas/DateTime'
           description: Thời điểm tạo giao dịch (cột `payments.created_at`, thêm theo Q16).
-    VnpayIpnResponse:
-      type: object
-      required: [RspCode, Message]
-      description: Định dạng do VNPay quy định (không theo camelCase của hệ thống).
-      properties:
-        RspCode: { type: string, enum: ['00', '01', '02', '04', '97', '99'] }
-        Message: { type: string }
 
     # ----- Check-in -----
     CreateCheckInRequest:
       type: object
-      description: Gửi đúng một trong hai field.
-      oneOf:
-        - required: [qrToken]
-          properties:
-            qrToken: { type: string, minLength: 1, description: Nội dung quét từ mã QR. }
-          additionalProperties: false
-        - required: [phone]
-          properties:
-            phone: { $ref: '#/components/schemas/Phone' }
-          additionalProperties: false
+      required: [phone]
+      properties:
+        phone: { $ref: '#/components/schemas/Phone' }
+      additionalProperties: false
     CheckIn:
       type: object
-      required: [id, member, subscription, method, checkedInAt, checkedOutAt, checkoutType, checkedInBy, expiringSoon]
+      required: [id, member, subscription, checkedInAt, checkedOutAt, checkoutType, checkedInBy, expiringSoon]
       properties:
         id: { type: string, format: uuid }
         member: { $ref: '#/components/schemas/MemberRef' }
         subscription: { $ref: '#/components/schemas/SubscriptionRef' }
-        method: { $ref: '#/components/schemas/CheckInMethod' }
         checkedInAt: { $ref: '#/components/schemas/DateTime' }
         checkedOutAt:
           description: "`null` là đang trong phòng."
@@ -3748,13 +2531,13 @@ components:
             - type: 'null'
         expiringSoon:
           type: boolean
-          description: Gói dùng để vào còn 7 ngày trở xuống. FE hiện cảnh báo "sắp hết hạn" (UC16).
+          description: Gói dùng để vào còn 7 ngày trở xuống. FE hiện cảnh báo "sắp hết hạn" (UC10).
 
     # ----- Hội viên -----
     Member:
       type: object
       description: Một dòng trong danh sách hội viên.
-      required: [id, userId, memberCode, fullName, phone, email, dob, avatarUrl, accountStatus, accountActivated, hasActiveSubscription, createdAt]
+      required: [id, userId, memberCode, fullName, phone, email, dob, accountStatus, hasActiveSubscription, createdAt]
       properties:
         id: { type: string, format: uuid, description: '`members.id`' }
         userId: { type: string, format: uuid, description: '`users.id`' }
@@ -3766,11 +2549,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DateOnly'
             - type: 'null'
-        avatarUrl: { type: [string, 'null'] }
         accountStatus: { $ref: '#/components/schemas/UserStatus' }
-        accountActivated:
-          type: boolean
-          description: "`false` là hồ sơ tạo tại quầy, chưa đặt mật khẩu."
         hasActiveSubscription:
           type: boolean
           description: "`true` là hội viên; `false` là khách hàng."
@@ -3783,7 +2562,7 @@ components:
           properties:
             subscriptions:
               type: array
-              description: Gói ACTIVE và FROZEN, kết thúc sớm nhất trước.
+              description: Gói ACTIVE, kết thúc sớm nhất trước.
               items: { $ref: '#/components/schemas/SubscriptionSummary' }
             currentCheckIn:
               description: Lượt đang trong phòng; `null` nếu không ở phòng tập.
@@ -3792,10 +2571,13 @@ components:
                 - type: 'null'
     CreateMemberRequest:
       type: object
-      required: [fullName, phone]
+      required: [fullName, phone, password]
       properties:
         fullName: { type: string, minLength: 1, maxLength: 100 }
         phone: { $ref: '#/components/schemas/Phone' }
+        password:
+          $ref: '#/components/schemas/Password'
+          description: Mật khẩu ban đầu do quầy nhập, báo cho hội viên (CR-001).
         email: { type: [string, 'null'], format: email, maxLength: 255, description: Không bắt buộc (Q15). }
         dob:
           oneOf:
@@ -3831,7 +2613,7 @@ components:
         bookable: { type: integer, minimum: 0 }
     SubscriptionSummary:
       type: object
-      required: [id, packageName, type, startsOn, endsOn, status, includesClass, sessions]
+      required: [id, packageName, type, startsOn, endsOn, status, sessions]
       properties:
         id: { type: string, format: uuid }
         packageName: { type: string }
@@ -3839,7 +2621,6 @@ components:
         startsOn: { $ref: '#/components/schemas/DateOnly' }
         endsOn: { $ref: '#/components/schemas/DateOnly' }
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
-        includesClass: { type: boolean }
         sessions:
           description: Chỉ gói PT có; gói GYM là `null`.
           oneOf:
@@ -3848,7 +2629,7 @@ components:
     Subscription:
       type: object
       description: Một gói hội viên (dòng trong danh sách).
-      required: [id, member, package, orderId, packageName, type, startsOn, endsOn, daysLeft, status, includesClass, sessionMinutes, sessions, freeze]
+      required: [id, member, package, orderId, packageName, type, startsOn, endsOn, daysLeft, status, sessionMinutes, sessions]
       properties:
         id: { type: string, format: uuid }
         member: { $ref: '#/components/schemas/MemberRef' }
@@ -3859,23 +2640,17 @@ components:
         startsOn: { $ref: '#/components/schemas/DateOnly' }
         endsOn:
           $ref: '#/components/schemas/DateOnly'
-          description: Ngày cuối còn hiệu lực (tính cả ngày này), đã cộng ngày bảo lưu nếu có.
+          description: Ngày cuối còn hiệu lực (tính cả ngày này).
         daysLeft:
           type: integer
           minimum: 0
           description: Số ngày từ hôm nay đến `endsOn`, tính cả hai đầu; 0 khi đã qua `endsOn`.
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
-        includesClass: { type: boolean }
         sessionMinutes: { type: [integer, 'null'], description: Số phút mỗi buổi PT. `null` với gói GYM. }
         sessions:
           description: Chỉ gói PT có; gói GYM là `null`.
           oneOf:
             - $ref: '#/components/schemas/SessionCounts'
-            - type: 'null'
-        freeze:
-          description: Thông tin bảo lưu; `null` nếu chưa bảo lưu.
-          oneOf:
-            - $ref: '#/components/schemas/FreezeInfo'
             - type: 'null'
     SubscriptionDetail:
       allOf:
@@ -3885,7 +2660,7 @@ components:
           properties:
             monthlySessions:
               type: array
-              description: Số buổi PT theo tháng (UC10). Gói GYM là mảng rỗng.
+              description: Số buổi PT theo tháng (UC07). Gói GYM là mảng rỗng.
               items: { $ref: '#/components/schemas/MonthlySessions' }
     MonthlySessions:
       type: object
@@ -3895,34 +2670,16 @@ components:
         completed: { type: integer, minimum: 0, description: Số buổi COMPLETED. }
         noShow: { type: integer, minimum: 0, description: Số buổi NO_SHOW (vẫn trừ buổi). }
         upcoming: { type: integer, minimum: 0, description: Số buổi PENDING + CONFIRMED. }
-    FreezeInfo:
-      type: object
-      required: [frozenFrom, frozenDays, frozenUntil, reason]
-      properties:
-        frozenFrom: { $ref: '#/components/schemas/DateOnly' }
-        frozenDays: { type: integer, minimum: 1, maximum: 30 }
-        frozenUntil:
-          $ref: '#/components/schemas/DateOnly'
-          description: Ngày cuối của kỳ bảo lưu (BE tính).
-        reason: { type: string }
-    FreezeSubscriptionRequest:
-      type: object
-      required: [days, reason]
-      properties:
-        days: { type: integer, minimum: 1, maximum: 30, description: 'Số ngày bảo lưu, tối đa 30.' }
-        reason: { type: string, minLength: 1, maxLength: 500 }
-      additionalProperties: false
 
     # ----- PT -----
     Trainer:
       type: object
       description: Hồ sơ PT công khai (không có SĐT, email).
-      required: [id, userId, fullName, avatarUrl, specialties, bio, experienceYears, status]
+      required: [id, userId, fullName, specialties, bio, experienceYears, status]
       properties:
         id: { type: string, format: uuid, description: '`trainers.id`' }
         userId: { type: string, format: uuid, description: '`users.id`' }
         fullName: { type: string }
-        avatarUrl: { type: [string, 'null'] }
         specialties: { type: array, items: { type: string } }
         bio: { type: [string, 'null'] }
         experienceYears: { type: [integer, 'null'], minimum: 0 }
@@ -3937,65 +2694,11 @@ components:
         experienceYears: { type: [integer, 'null'], minimum: 0, maximum: 60 }
         status: { $ref: '#/components/schemas/TrainerStatus' }
       additionalProperties: false
-    TimeRange:
-      type: object
-      required: [startsAt, endsAt]
-      properties:
-        startsAt: { $ref: '#/components/schemas/DateTime' }
-        endsAt: { $ref: '#/components/schemas/DateTime' }
-    AvailabilitySlot:
-      allOf:
-        - type: object
-          required: [id]
-          properties:
-            id: { type: string, format: uuid }
-        - $ref: '#/components/schemas/TimeRange'
-    TrainerAvailability:
-      type: object
-      required: [trainerId, from, to, slots, busy]
-      properties:
-        trainerId: { type: string, format: uuid }
-        from: { $ref: '#/components/schemas/DateOnly' }
-        to: { $ref: '#/components/schemas/DateOnly' }
-        slots:
-          type: array
-          description: Khoảng PT nhận lịch, sớm nhất trước.
-          items: { $ref: '#/components/schemas/AvailabilitySlot' }
-        busy:
-          type: array
-          description: Khoảng PT đã bận (lịch CONFIRMED, lớp SCHEDULED), không kèm thông tin hội viên.
-          items: { $ref: '#/components/schemas/TimeRange' }
-    ReplaceAvailabilityRequest:
-      type: object
-      required: [from, to, slots]
-      properties:
-        from: { $ref: '#/components/schemas/DateOnly' }
-        to: { $ref: '#/components/schemas/DateOnly' }
-        slots:
-          type: array
-          maxItems: 200
-          description: Gửi mảng rỗng để xóa hết khung giờ trong khoảng.
-          items: { $ref: '#/components/schemas/TimeRange' }
-      additionalProperties: false
-    TrainerMember:
-      type: object
-      required: [member, subscriptions, nextAppointmentAt]
-      properties:
-        member: { $ref: '#/components/schemas/MemberRef' }
-        subscriptions:
-          type: array
-          description: Gói PT ACTIVE và FROZEN của hội viên, kèm số buổi.
-          items: { $ref: '#/components/schemas/SubscriptionSummary' }
-        nextAppointmentAt:
-          description: Giờ bắt đầu buổi PENDING/CONFIRMED sắp tới gần nhất với PT này.
-          oneOf:
-            - $ref: '#/components/schemas/DateTime'
-            - type: 'null'
 
     # ----- Lịch PT -----
     Appointment:
       type: object
-      required: [id, member, trainer, subscription, status, awaitingRole, version, startsAt, endsAt, note, openProposal, completedBy, completedAt, allowedActions]
+      required: [id, member, trainer, subscription, status, startsAt, endsAt, note, completedBy, completedAt, allowedActions]
       properties:
         id: { type: string, format: uuid }
         member: { $ref: '#/components/schemas/MemberRef' }
@@ -4007,20 +2710,13 @@ components:
             id: { type: string, format: uuid }
             packageName: { type: string }
         status: { $ref: '#/components/schemas/AppointmentStatus' }
-        awaitingRole:
-          description: Bên đang được hỏi; `null` khi không có đề xuất OPEN.
-          oneOf:
-            - $ref: '#/components/schemas/PartyRole'
-            - type: 'null'
-        version: { type: integer, minimum: 1, description: Gửi lại làm `expectedVersion` cho mọi hành động. }
         startsAt: { $ref: '#/components/schemas/DateTime' }
         endsAt: { $ref: '#/components/schemas/DateTime' }
-        note: { type: [string, 'null'], description: Ghi chú của lịch (khi tạo hoặc khi PT xác nhận buổi). }
-        openProposal:
-          description: Đề xuất đang chờ trả lời; `null` nếu không có.
-          oneOf:
-            - $ref: '#/components/schemas/Proposal'
-            - type: 'null'
+        note:
+          type: [string, 'null']
+          description: |
+            Ghi chú của lịch. Khi từ chối hoặc hủy có lý do, BE ghi thêm một dòng `Lý do từ chối: …` hoặc
+            `Lý do hủy: …` sau ghi chú cũ. Khi PT xác nhận buổi có `note` thì thay bằng ghi chú mới.
         completedBy:
           description: Người xác nhận buổi (PT hoặc Admin).
           oneOf:
@@ -4034,40 +2730,6 @@ components:
           type: array
           description: Hành động người gọi được làm lúc này (bảng ở `GET /appointments/{id}`).
           items: { $ref: '#/components/schemas/AppointmentAction' }
-    AppointmentDetail:
-      allOf:
-        - $ref: '#/components/schemas/Appointment'
-        - type: object
-          required: [proposals]
-          properties:
-            proposals:
-              type: array
-              description: Mọi đề xuất của lịch, cũ nhất trước.
-              items: { $ref: '#/components/schemas/Proposal' }
-    Proposal:
-      type: object
-      required: [id, kind, proposedBy, proposedRole, startsAt, endsAt, note, status, rejectReason, createdAt]
-      properties:
-        id: { type: string, format: uuid }
-        kind: { $ref: '#/components/schemas/ProposalKind' }
-        proposedBy:
-          description: Người gửi (có thể là Staff đề xuất hộ hội viên).
-          allOf:
-            - $ref: '#/components/schemas/UserRef'
-        proposedRole: { $ref: '#/components/schemas/PartyRole' }
-        startsAt:
-          description: Giờ đề xuất; `null` với CANCEL.
-          oneOf:
-            - $ref: '#/components/schemas/DateTime'
-            - type: 'null'
-        endsAt:
-          oneOf:
-            - $ref: '#/components/schemas/DateTime'
-            - type: 'null'
-        note: { type: [string, 'null'] }
-        status: { $ref: '#/components/schemas/ProposalStatus' }
-        rejectReason: { type: [string, 'null'] }
-        createdAt: { $ref: '#/components/schemas/DateTime' }
     CreateAppointmentRequest:
       type: object
       required: [subscriptionId, trainerId, startsAt]
@@ -4077,114 +2739,31 @@ components:
         startsAt: { $ref: '#/components/schemas/DateTime' }
         note: { type: [string, 'null'], maxLength: 500 }
       additionalProperties: false
-    CreateProposalRequest:
+    RejectAppointmentRequest:
       type: object
-      required: [kind, expectedVersion]
+      required: [reason]
       properties:
-        kind:
-          type: string
-          enum: [COUNTER, RESCHEDULE, CANCEL]
-        startsAt:
-          $ref: '#/components/schemas/DateTime'
-          description: Bắt buộc với COUNTER, RESCHEDULE; không gửi với CANCEL.
-        note: { type: [string, 'null'], maxLength: 500 }
-        expectedVersion: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500, pattern: '\S', description: Không được chỉ có khoảng trắng. }
       additionalProperties: false
-    VersionedActionRequest:
+    CancelAppointmentRequest:
       type: object
-      required: [expectedVersion]
       properties:
-        expectedVersion: { type: integer, minimum: 1 }
-      additionalProperties: false
-    RejectProposalRequest:
-      type: object
-      required: [expectedVersion, reason]
-      properties:
-        expectedVersion: { type: integer, minimum: 1 }
-        reason: { type: string, minLength: 1, maxLength: 500 }
+        reason: { type: string, maxLength: 500, description: Không bắt buộc. }
       additionalProperties: false
     CompleteAppointmentRequest:
       type: object
-      required: [result, expectedVersion]
+      required: [result]
       properties:
         result:
           type: string
           enum: [COMPLETED, NO_SHOW]
         note: { type: [string, 'null'], maxLength: 500 }
-        expectedVersion: { type: integer, minimum: 1 }
-      additionalProperties: false
-
-    # ----- Theo dõi tập -----
-    Exercise:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
-        sets: { type: [integer, 'null'], minimum: 1 }
-        reps: { type: [integer, 'null'], minimum: 1 }
-        weightKg: { type: [number, 'null'], minimum: 0 }
-        durationMinutes: { type: [integer, 'null'], minimum: 1 }
-        note: { type: [string, 'null'], maxLength: 300 }
-      additionalProperties: false
-    TrainingPlan:
-      type: object
-      required: [id, memberId, trainer, title, exercises, progressPercent, updatedAt]
-      properties:
-        id: { type: string, format: uuid }
-        memberId: { type: string, format: uuid, description: '`members.id`' }
-        trainer: { $ref: '#/components/schemas/TrainerRef' }
-        title: { type: string }
-        exercises: { type: array, items: { $ref: '#/components/schemas/Exercise' } }
-        progressPercent: { type: integer, minimum: 0, maximum: 100 }
-        updatedAt: { $ref: '#/components/schemas/DateTime' }
-    CreateTrainingPlanRequest:
-      type: object
-      required: [title, exercises]
-      properties:
-        title: { type: string, minLength: 1, maxLength: 200 }
-        exercises: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Exercise' } }
-        progressPercent: { type: integer, minimum: 0, maximum: 100, default: 0 }
-      additionalProperties: false
-    UpdateTrainingPlanRequest:
-      type: object
-      minProperties: 1
-      properties:
-        title: { type: string, minLength: 1, maxLength: 200 }
-        exercises: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Exercise' } }
-        progressPercent: { type: integer, minimum: 0, maximum: 100 }
-      additionalProperties: false
-    TrainingNote:
-      type: object
-      required: [id, memberId, trainer, plan, content, progressPercent, createdAt]
-      properties:
-        id: { type: string, format: uuid }
-        memberId: { type: string, format: uuid, description: '`members.id`' }
-        trainer: { $ref: '#/components/schemas/TrainerRef' }
-        plan:
-          description: Kế hoạch được gắn; `null` nếu ghi chú chung.
-          oneOf:
-            - type: object
-              required: [id, title]
-              properties:
-                id: { type: string, format: uuid }
-                title: { type: string }
-            - type: 'null'
-        content: { type: string }
-        progressPercent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
-        createdAt: { $ref: '#/components/schemas/DateTime' }
-    CreateTrainingNoteRequest:
-      type: object
-      required: [content]
-      properties:
-        content: { type: string, minLength: 1, maxLength: 2000 }
-        planId: { type: [string, 'null'], format: uuid }
-        progressPercent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
       additionalProperties: false
 
     # ----- Tài khoản -----
     User:
       type: object
-      required: [id, fullName, phone, email, dob, avatarUrl, role, status, shift, trainer, createdAt]
+      required: [id, fullName, phone, email, dob, role, status, shift, trainer, createdAt]
       properties:
         id: { type: string, format: uuid }
         fullName: { type: string }
@@ -4194,7 +2773,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DateOnly'
             - type: 'null'
-        avatarUrl: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/Role' }
         status: { $ref: '#/components/schemas/UserStatus' }
         shift: { type: [string, 'null'], description: 'Ca làm, chỉ STAFF.' }
@@ -4244,93 +2822,11 @@ components:
       additionalProperties: false
     UpdateUserStatusRequest:
       type: object
-      required: [status, reason]
+      required: [status]
       properties:
         status: { $ref: '#/components/schemas/UserStatus' }
-        reason: { type: string, minLength: 1, maxLength: 500 }
+        reason: { type: string, minLength: 1, maxLength: 500, description: Không bắt buộc (CR-001). }
       additionalProperties: false
-    UpdateUserRoleRequest:
-      type: object
-      required: [role, reason]
-      properties:
-        role:
-          type: string
-          enum: [ADMIN, STAFF, TRAINER, MEMBER]
-          description: Gửi MEMBER thì BE trả `422 ROLE_CHANGE_NOT_ALLOWED` (không đổi từ hoặc sang hội viên).
-        reason: { type: string, minLength: 1, maxLength: 500 }
-      additionalProperties: false
-
-    # ----- Lớp học -----
-    GymClass:
-      type: object
-      description: Một buổi lớp (tên schema tránh từ khóa `class`).
-      required: [id, name, description, trainer, capacity, enrolledCount, availableSlots, startsAt, endsAt, cancelBeforeMinutes, cancelDeadline, status, myEnrollment]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        description: { type: [string, 'null'] }
-        trainer: { $ref: '#/components/schemas/TrainerRef' }
-        capacity: { type: integer, minimum: 1 }
-        enrolledCount: { type: integer, minimum: 0, description: Số đăng ký REGISTERED. }
-        availableSlots: { type: integer, minimum: 0, description: capacity − enrolledCount. }
-        startsAt: { $ref: '#/components/schemas/DateTime' }
-        endsAt: { $ref: '#/components/schemas/DateTime' }
-        cancelBeforeMinutes: { type: integer, minimum: 0 }
-        cancelDeadline:
-          $ref: '#/components/schemas/DateTime'
-          description: Hạn hủy đăng ký = startsAt − cancelBeforeMinutes (BE tính).
-        status: { $ref: '#/components/schemas/ClassStatus' }
-        myEnrollment:
-          description: Đăng ký REGISTERED của hội viên đang đăng nhập; `null` nếu chưa đăng ký hoặc không phải MEMBER.
-          oneOf:
-            - type: object
-              required: [id, createdAt]
-              properties:
-                id: { type: string, format: uuid }
-                createdAt: { $ref: '#/components/schemas/DateTime' }
-            - type: 'null'
-    CreateClassRequest:
-      type: object
-      required: [name, trainerId, capacity, startsAt, endsAt]
-      properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
-        description: { type: [string, 'null'], maxLength: 2000 }
-        trainerId: { type: string, format: uuid, description: '`trainers.id`' }
-        capacity: { type: integer, minimum: 1, maximum: 200 }
-        startsAt: { $ref: '#/components/schemas/DateTime' }
-        endsAt: { $ref: '#/components/schemas/DateTime' }
-        cancelBeforeMinutes: { type: integer, minimum: 0, maximum: 1440, default: 120 }
-      additionalProperties: false
-    UpdateClassRequest:
-      type: object
-      minProperties: 1
-      properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
-        description: { type: [string, 'null'], maxLength: 2000 }
-        trainerId: { type: string, format: uuid }
-        capacity: { type: integer, minimum: 1, maximum: 200 }
-        startsAt: { $ref: '#/components/schemas/DateTime' }
-        endsAt: { $ref: '#/components/schemas/DateTime' }
-        cancelBeforeMinutes: { type: integer, minimum: 0, maximum: 1440 }
-        status:
-          type: string
-          enum: [CANCELLED]
-          description: Chỉ dùng để hủy lớp.
-      additionalProperties: false
-    ClassEnrollment:
-      type: object
-      required: [id, classId, member, status, createdAt, cancelledAt]
-      properties:
-        id: { type: string, format: uuid }
-        classId: { type: string, format: uuid }
-        member: { $ref: '#/components/schemas/MemberRef' }
-        status: { $ref: '#/components/schemas/EnrollmentStatus' }
-        createdAt: { $ref: '#/components/schemas/DateTime' }
-        cancelledAt:
-          oneOf:
-            - $ref: '#/components/schemas/DateTime'
-            - type: 'null'
-
     # ----- Báo cáo -----
     ReportOverview:
       type: object
@@ -4391,16 +2887,14 @@ components:
         type:
           type: string
           description: |
-            Loại thông báo: `PAYMENT_SUCCESS`, `PAYMENT_FAILED`, `APPOINTMENT_PROPOSED`, `APPOINTMENT_REJECTED`,
-            `APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`,
-            `APPOINTMENT_REMINDER`, `APPOINTMENT_CONFIRM_REMINDER`, `CLASS_CANCELLED`, `SUBSCRIPTION_FROZEN`,
-            `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_EXPIRING`, `BROADCAST` (Q27i). Có thể thêm loại mới; FE hiển thị
-            `title`, `body`, chỉ dùng `type` để chọn biểu tượng, loại lạ thì dùng biểu tượng mặc định.
+            Loại thông báo (0.3.0): `PAYMENT_SUCCESS`, `APPOINTMENT_REQUESTED`, `APPOINTMENT_CONFIRMED`,
+            `APPOINTMENT_REJECTED`, `APPOINTMENT_CANCELLED`. Có thể thêm loại mới; FE hiển thị `title`, `body`,
+            chỉ dùng `type` để chọn biểu tượng, loại lạ thì dùng biểu tượng mặc định.
         title: { type: string }
         body: { type: string }
         targetType:
           type: [string, 'null']
-          description: Loại đối tượng liên quan để FE mở màn, ví dụ `ORDER`, `SUBSCRIPTION`, `APPOINTMENT`, `CLASS`.
+          description: Loại đối tượng liên quan để FE mở màn, ví dụ `ORDER`, `APPOINTMENT`.
         targetId: { type: [string, 'null'], format: uuid }
         isRead: { type: boolean }
         createdAt: { $ref: '#/components/schemas/DateTime' }
@@ -4411,23 +2905,6 @@ components:
           required: [unreadCount]
           properties:
             unreadCount: { type: integer, minimum: 0, description: Tổng số thông báo chưa đọc của tôi. }
-    BroadcastRequest:
-      type: object
-      required: [title, body, roles]
-      properties:
-        title: { type: string, minLength: 1, maxLength: 100 }
-        body: { type: string, minLength: 1, maxLength: 1000 }
-        roles:
-          type: array
-          minItems: 1
-          uniqueItems: true
-          items: { $ref: '#/components/schemas/Role' }
-      additionalProperties: false
-    BroadcastResponse:
-      type: object
-      required: [recipientCount]
-      properties:
-        recipientCount: { type: integer, minimum: 0 }
 
     # ----- Tham chiếu rút gọn (nhúng trong object khác) -----
     UserRef:
@@ -4438,20 +2915,18 @@ components:
         fullName: { type: string }
     MemberRef:
       type: object
-      required: [id, memberCode, fullName, phone, avatarUrl]
+      required: [id, memberCode, fullName, phone]
       properties:
         id: { type: string, format: uuid, description: '`members.id`' }
         memberCode: { type: string }
         fullName: { type: string }
         phone: { $ref: '#/components/schemas/Phone' }
-        avatarUrl: { type: [string, 'null'] }
     TrainerRef:
       type: object
-      required: [id, fullName, avatarUrl]
+      required: [id, fullName]
       properties:
         id: { type: string, format: uuid, description: '`trainers.id`' }
         fullName: { type: string }
-        avatarUrl: { type: [string, 'null'] }
     PackageRef:
       type: object
       required: [id, name, type]
@@ -4486,25 +2961,25 @@ components:
       value:
         accessToken: eyJhbGciOiJIUzI1NiJ9.admin.signature
         expiresIn: 900
-        user: { id: 11111111-1111-4111-8111-111111111111, fullName: Phạm Quản Trị, role: ADMIN, phone: '0900000001', email: admin@example.com, avatarUrl: null }
+        user: { id: 11111111-1111-4111-8111-111111111111, fullName: Phạm Quản Trị, role: ADMIN, phone: '0900000001', email: admin@example.com }
     SessionStaff:
       summary: Staff
       value:
         accessToken: eyJhbGciOiJIUzI1NiJ9.staff.signature
         expiresIn: 900
-        user: { id: 22222222-2222-4222-8222-222222222222, fullName: Hoàng Thu Quầy, role: STAFF, phone: '0900000002', email: null, avatarUrl: null }
+        user: { id: 22222222-2222-4222-8222-222222222222, fullName: Hoàng Thu Quầy, role: STAFF, phone: '0900000002', email: null }
     SessionTrainer:
       summary: PT
       value:
         accessToken: eyJhbGciOiJIUzI1NiJ9.trainer.signature
         expiresIn: 900
-        user: { id: 33333333-3333-4333-8333-333333333333, fullName: Lê Minh Cường, role: TRAINER, phone: '0900000003', email: cuong.pt@example.com, avatarUrl: null }
+        user: { id: 33333333-3333-4333-8333-333333333333, fullName: Lê Minh Cường, role: TRAINER, phone: '0900000003', email: cuong.pt@example.com }
     SessionMember:
       summary: Hội viên
       value:
         accessToken: eyJhbGciOiJIUzI1NiJ9.member.signature
         expiresIn: 900
-        user: { id: 44444444-4444-4444-8444-444444444444, fullName: Nguyễn Văn An, role: MEMBER, phone: '0901234567', email: an.nguyen@example.com, avatarUrl: null }
+        user: { id: 44444444-4444-4444-8444-444444444444, fullName: Nguyễn Văn An, role: MEMBER, phone: '0901234567', email: an.nguyen@example.com }
 
     # ----- Hồ sơ -----
     MeMember:
@@ -4515,11 +2990,10 @@ components:
         phone: '0901234567'
         email: an.nguyen@example.com
         dob: '1998-05-20'
-        avatarUrl: null
         role: MEMBER
         status: ACTIVE
         shift: null
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, qrToken: QR-7d3e1f9a2b4c6e8f, hasActiveSubscription: true }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, hasActiveSubscription: true }
         trainer: null
         createdAt: '2026-10-01T08:00:00+07:00'
     MeTrainer:
@@ -4530,7 +3004,6 @@ components:
         phone: '0900000003'
         email: cuong.pt@example.com
         dob: '1995-03-12'
-        avatarUrl: null
         role: TRAINER
         status: ACTIVE
         shift: null
@@ -4551,7 +3024,6 @@ components:
         durationUnit: MONTH
         totalSessions: null
         sessionMinutes: null
-        includesClass: false
         benefits: [Tập không giới hạn, Tủ đồ miễn phí]
         status: ACTIVE
     PackagePt:
@@ -4566,8 +3038,7 @@ components:
         durationUnit: MONTH
         totalSessions: 12
         sessionMinutes: 60
-        includesClass: true
-        benefits: [Tập 1 kèm 1, Đo InBody mỗi tháng, Vào lớp nhóm]
+        benefits: [Tập 1 kèm 1, Đo InBody mỗi tháng]
         status: ACTIVE
 
     # ----- Đơn hàng -----
@@ -4575,10 +3046,10 @@ components:
       summary: Đơn chờ thanh toán
       value:
         id: 99999999-9999-4999-8999-999999999999
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         package: { id: 77777777-7777-4777-8777-777777777777, name: Gym 1 tháng, type: GYM }
         renewalOf: null
-        terms: { price: 500000, durationValue: 1, durationUnit: MONTH, totalSessions: null, sessionMinutes: null, includesClass: false }
+        terms: { price: 500000, durationValue: 1, durationUnit: MONTH, totalSessions: null, sessionMinutes: null }
         startsOn: '2026-10-10'
         endsOn: '2026-11-09'
         total: 500000
@@ -4589,16 +3060,17 @@ components:
         subscriptionId: null
         createdBy: { id: 44444444-4444-4444-8444-444444444444, fullName: Nguyễn Văn An }
         createdAt: '2026-10-08T09:30:00+07:00'
-        payments: []
+        payments:
+          - { id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, amount: 500000, status: PENDING, paidAt: null, createdAt: '2026-10-08T09:30:00+07:00' }
         receipt: null
     OrderPaid:
       summary: Đơn đã thanh toán (có biên lai)
       value: &OrderPaid
         id: 99999999-9999-4999-8999-999999999999
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         package: { id: 77777777-7777-4777-8777-777777777777, name: Gym 1 tháng, type: GYM }
         renewalOf: null
-        terms: { price: 500000, durationValue: 1, durationUnit: MONTH, totalSessions: null, sessionMinutes: null, includesClass: false }
+        terms: { price: 500000, durationValue: 1, durationUnit: MONTH, totalSessions: null, sessionMinutes: null }
         startsOn: '2026-10-10'
         endsOn: '2026-11-09'
         total: 500000
@@ -4610,7 +3082,7 @@ components:
         createdBy: { id: 22222222-2222-4222-8222-222222222222, fullName: Hoàng Thu Quầy }
         createdAt: '2026-10-08T09:30:00+07:00'
         payments:
-          - { id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, method: CASH, amount: 500000, status: SUCCESS, paidAt: '2026-10-08T09:45:00+07:00', createdAt: '2026-10-08T09:31:00+07:00' }
+          - { id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa, amount: 500000, status: SUCCESS, paidAt: '2026-10-08T09:45:00+07:00', createdAt: '2026-10-08T09:31:00+07:00' }
         receipt:
           receiptNo: BL-20261008-0001
           paidAt: '2026-10-08T09:45:00+07:00'
@@ -4621,52 +3093,17 @@ components:
           startsOn: '2026-10-10'
           endsOn: '2026-11-09'
           amount: 500000
-          method: CASH
           collectedBy: { id: 22222222-2222-4222-8222-222222222222, fullName: Hoàng Thu Quầy }
 
     # ----- Thanh toán -----
-    PaymentVnpayPending:
-      summary: VNPay vừa tạo, có checkoutUrl
-      value:
-        id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab
-        orderId: 99999999-9999-4999-8999-999999999999
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        method: VNPAY
-        amount: 500000
-        status: PENDING
-        merchantRef: GYM20261008093100A1B2
-        gatewayTxnId: null
-        checkoutUrl: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=GYM20261008093100A1B2
-        confirmedBy: null
-        paidAt: null
-        createdAt: '2026-10-08T09:31:00+07:00'
-    PaymentCashPending:
-      summary: Tiền mặt chờ Staff xác nhận
-      value:
-        id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
-        orderId: 99999999-9999-4999-8999-999999999999
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        method: CASH
-        amount: 500000
-        status: PENDING
-        merchantRef: GYM20261008093100C3D4
-        gatewayTxnId: null
-        checkoutUrl: null
-        confirmedBy: null
-        paidAt: null
-        createdAt: '2026-10-08T09:31:00+07:00'
     PaymentCashSuccess:
       summary: Tiền mặt đã xác nhận
       value: &PaymentCashSuccess
         id: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
         orderId: 99999999-9999-4999-8999-999999999999
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        method: CASH
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         amount: 500000
         status: SUCCESS
-        merchantRef: GYM20261008093100C3D4
-        gatewayTxnId: null
-        checkoutUrl: null
         confirmedBy: { id: 22222222-2222-4222-8222-222222222222, fullName: Hoàng Thu Quầy }
         paidAt: '2026-10-08T09:45:00+07:00'
         createdAt: '2026-10-08T09:31:00+07:00'
@@ -4676,9 +3113,8 @@ components:
       summary: Đang trong phòng, gói sắp hết hạn
       value: &CheckInOpen
         id: cccccccc-cccc-4ccc-8ccc-cccccccccccc
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         subscription: { id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, packageName: Gym 1 tháng, endsOn: '2026-10-12', daysLeft: 5 }
-        method: QR
         checkedInAt: '2026-10-08T18:05:00+07:00'
         checkedOutAt: null
         checkoutType: null
@@ -4688,9 +3124,8 @@ components:
       summary: Đã check-out
       value:
         id: cccccccc-cccc-4ccc-8ccc-cccccccccccc
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         subscription: { id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, packageName: Gym 1 tháng, endsOn: '2026-10-12', daysLeft: 5 }
-        method: QR
         checkedInAt: '2026-10-08T18:05:00+07:00'
         checkedOutAt: '2026-10-08T19:40:00+07:00'
         checkoutType: SELF
@@ -4708,9 +3143,7 @@ components:
         phone: '0901234567'
         email: an.nguyen@example.com
         dob: '1998-05-20'
-        avatarUrl: null
         accountStatus: ACTIVE
-        accountActivated: true
         hasActiveSubscription: true
         createdAt: '2026-10-01T08:00:00+07:00'
         subscriptions:
@@ -4720,7 +3153,6 @@ components:
             startsOn: '2026-09-13'
             endsOn: '2026-10-12'
             status: ACTIVE
-            includesClass: false
             sessions: null
           - id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc
             packageName: PT 12 buổi
@@ -4728,7 +3160,6 @@ components:
             startsOn: '2026-10-01'
             endsOn: '2026-11-30'
             status: ACTIVE
-            includesClass: true
             sessions: { total: 12, used: 3, held: 2, remaining: 9, bookable: 7 }
         currentCheckIn: { id: cccccccc-cccc-4ccc-8ccc-cccccccccccc, checkedInAt: '2026-10-08T18:05:00+07:00' }
 
@@ -4741,7 +3172,6 @@ components:
         phone: '0900000003'
         email: cuong.pt@example.com
         dob: '1995-03-12'
-        avatarUrl: null
         role: TRAINER
         status: ACTIVE
         shift: null
@@ -4753,7 +3183,7 @@ components:
       summary: Gói PT kèm số buổi theo tháng
       value:
         id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
         package: { id: 88888888-8888-4888-8888-888888888888, name: PT 12 buổi, type: PT }
         orderId: 99999999-9999-4999-8999-99999999999a
         packageName: PT 12 buổi
@@ -4762,10 +3192,8 @@ components:
         endsOn: '2026-11-30'
         daysLeft: 44
         status: ACTIVE
-        includesClass: true
         sessionMinutes: 60
         sessions: { total: 12, used: 3, held: 2, remaining: 9, bookable: 7 }
-        freeze: null
         monthlySessions:
           - { month: '2026-10', completed: 2, noShow: 1, upcoming: 0 }
           - { month: '2026-11', completed: 0, noShow: 0, upcoming: 2 }
@@ -4776,131 +3204,39 @@ components:
         id: 66666666-6666-4666-8666-666666666666
         userId: 33333333-3333-4333-8333-333333333333
         fullName: Lê Minh Cường
-        avatarUrl: null
         specialties: [Giảm mỡ, Tăng cơ]
         bio: 5 năm kinh nghiệm huấn luyện thể hình.
         experienceYears: 5
         status: ACTIVE
-    TrainerAvailabilityWeek:
-      summary: Khung giờ 1 tuần, có 1 buổi bận
-      value:
-        trainerId: 66666666-6666-4666-8666-666666666666
-        from: '2026-11-02'
-        to: '2026-11-08'
-        slots:
-          - { id: 15151515-1515-4515-8515-151515151515, startsAt: '2026-11-02T08:00:00+07:00', endsAt: '2026-11-02T12:00:00+07:00' }
-          - { id: 15151515-1515-4515-8515-151515151516, startsAt: '2026-11-04T17:00:00+07:00', endsAt: '2026-11-04T21:00:00+07:00' }
-        busy:
-          - { startsAt: '2026-11-04T18:00:00+07:00', endsAt: '2026-11-04T19:00:00+07:00' }
-
     # ----- Lịch PT -----
     AppointmentPending:
       summary: Lịch chờ PT trả lời (hội viên đang xem)
       value:
         id: eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
+        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường }
         subscription: { id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc, packageName: PT 12 buổi }
         status: PENDING
-        awaitingRole: TRAINER
-        version: 1
         startsAt: '2026-11-04T18:00:00+07:00'
         endsAt: '2026-11-04T19:00:00+07:00'
         note: Muốn tập chân
-        openProposal: &ProposalInitialOpen
-          id: ffffffff-ffff-4fff-8fff-fffffffffff1
-          kind: INITIAL
-          proposedBy: { id: 44444444-4444-4444-8444-444444444444, fullName: Nguyễn Văn An }
-          proposedRole: MEMBER
-          startsAt: '2026-11-04T18:00:00+07:00'
-          endsAt: '2026-11-04T19:00:00+07:00'
-          note: Muốn tập chân
-          status: OPEN
-          rejectReason: null
-          createdAt: '2026-11-01T20:00:00+07:00'
         completedBy: null
         completedAt: null
-        allowedActions: []
-        proposals: [*ProposalInitialOpen]
+        allowedActions: [CANCEL]
     AppointmentConfirmed:
       summary: Lịch đã chốt (hội viên đang xem)
       value:
         id: eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
+        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
+        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường }
         subscription: { id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc, packageName: PT 12 buổi }
         status: CONFIRMED
-        awaitingRole: null
-        version: 2
         startsAt: '2026-11-04T18:00:00+07:00'
         endsAt: '2026-11-04T19:00:00+07:00'
         note: Muốn tập chân
-        openProposal: null
         completedBy: null
         completedAt: null
-        allowedActions: [RESCHEDULE, CANCEL]
-        proposals:
-          - id: ffffffff-ffff-4fff-8fff-fffffffffff1
-            kind: INITIAL
-            proposedBy: { id: 44444444-4444-4444-8444-444444444444, fullName: Nguyễn Văn An }
-            proposedRole: MEMBER
-            startsAt: '2026-11-04T18:00:00+07:00'
-            endsAt: '2026-11-04T19:00:00+07:00'
-            note: Muốn tập chân
-            status: ACCEPTED
-            rejectReason: null
-            createdAt: '2026-11-01T20:00:00+07:00'
-    # ----- Theo dõi tập -----
-    TrainingPlan:
-      summary: Kế hoạch tập
-      value: &TrainingPlan
-        id: dddddddd-dddd-4ddd-8ddd-dddddddddddd
-        memberId: 55555555-5555-4555-8555-555555555555
-        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
-        title: Giảm 5kg trong 8 tuần
-        exercises:
-          - { name: Squat, sets: 4, reps: 10, weightKg: 50, durationMinutes: null, note: null }
-          - { name: Chạy bộ, sets: null, reps: null, weightKg: null, durationMinutes: 20, note: Nhịp tim 130–150 }
-        progressPercent: 35
-        updatedAt: '2026-11-04T19:10:00+07:00'
-    TrainingNote:
-      summary: Ghi chú có cập nhật tiến độ
-      value: &TrainingNote
-        id: dddddddd-dddd-4ddd-8ddd-ddddddddddde
-        memberId: 55555555-5555-4555-8555-555555555555
-        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
-        plan: { id: dddddddd-dddd-4ddd-8ddd-dddddddddddd, title: Giảm 5kg trong 8 tuần }
-        content: Đầu gối trái hơi đau, giảm tạ squat còn 40kg.
-        progressPercent: 35
-        createdAt: '2026-11-04T19:10:00+07:00'
-
-    # ----- Lớp học -----
-    GymClassYoga:
-      summary: Lớp Yoga (hội viên đã đăng ký)
-      value: &GymClassYoga
-        id: 12121212-1212-4212-8212-121212121212
-        name: Yoga buổi tối
-        description: Yoga cơ bản cho người mới.
-        trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
-        capacity: 15
-        enrolledCount: 9
-        availableSlots: 6
-        startsAt: '2026-11-05T19:00:00+07:00'
-        endsAt: '2026-11-05T20:00:00+07:00'
-        cancelBeforeMinutes: 120
-        cancelDeadline: '2026-11-05T17:00:00+07:00'
-        status: SCHEDULED
-        myEnrollment: { id: 13131313-1313-4313-8313-131313131313, createdAt: '2026-11-02T10:00:00+07:00' }
-    ClassEnrollmentRegistered:
-      summary: Đăng ký lớp
-      value: &ClassEnrollmentRegistered
-        id: 13131313-1313-4313-8313-131313131313
-        classId: 12121212-1212-4212-8212-121212121212
-        member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-        status: REGISTERED
-        createdAt: '2026-11-02T10:00:00+07:00'
-        cancelledAt: null
-
+        allowedActions: [CANCEL]
     # ----- Báo cáo -----
     ReportOverviewOctober:
       summary: Tổng quan tháng 10
@@ -4947,9 +3283,7 @@ components:
             phone: '0901234567'
             email: an.nguyen@example.com
             dob: '1998-05-20'
-            avatarUrl: null
             accountStatus: ACTIVE
-            accountActivated: true
             hasActiveSubscription: true
             createdAt: '2026-10-01T08:00:00+07:00'
         meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
@@ -4978,7 +3312,7 @@ components:
       value:
         data:
           - id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc
-            member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
+            member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
             package: { id: 88888888-8888-4888-8888-888888888888, name: PT 12 buổi, type: PT }
             orderId: 99999999-9999-4999-8999-99999999999a
             packageName: PT 12 buổi
@@ -4987,70 +3321,29 @@ components:
             endsOn: '2026-11-30'
             daysLeft: 44
             status: ACTIVE
-            includesClass: true
             sessionMinutes: 60
             sessions: { total: 12, used: 3, held: 2, remaining: 9, bookable: 7 }
-            freeze: null
         meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
     TrainerCuongList:
       summary: Danh sách 1 dòng
       value:
         data: [*TrainerCuong]
         meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
-    TrainerMemberList:
-      summary: Danh sách 1 dòng
-      value:
-        data:
-          - member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-            subscriptions:
-              - id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc
-                packageName: PT 12 buổi
-                type: PT
-                startsOn: '2026-10-01'
-                endsOn: '2026-11-30'
-                status: ACTIVE
-                includesClass: true
-                sessions: { total: 12, used: 3, held: 2, remaining: 9, bookable: 7 }
-            nextAppointmentAt: '2026-11-04T18:00:00+07:00'
-        meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
     AppointmentConfirmedList:
       summary: Danh sách 1 dòng
       value:
         data:
           - id: eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee
-            member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567', avatarUrl: null }
-            trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường, avatarUrl: null }
+            member: { id: 55555555-5555-4555-8555-555555555555, memberCode: HV000123, fullName: Nguyễn Văn An, phone: '0901234567' }
+            trainer: { id: 66666666-6666-4666-8666-666666666666, fullName: Lê Minh Cường }
             subscription: { id: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc, packageName: PT 12 buổi }
             status: CONFIRMED
-            awaitingRole: null
-            version: 2
             startsAt: '2026-11-04T18:00:00+07:00'
             endsAt: '2026-11-04T19:00:00+07:00'
             note: Muốn tập chân
-            openProposal: null
             completedBy: null
             completedAt: null
-            allowedActions: [RESCHEDULE, CANCEL]
-        meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
-    TrainingPlanList:
-      summary: Danh sách 1 dòng
-      value:
-        data: [*TrainingPlan]
-        meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
-    TrainingNoteList:
-      summary: Danh sách 1 dòng
-      value:
-        data: [*TrainingNote]
-        meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
-    GymClassYogaList:
-      summary: Danh sách 1 dòng
-      value:
-        data: [*GymClassYoga]
-        meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
-    ClassEnrollmentList:
-      summary: Danh sách 1 dòng
-      value:
-        data: [*ClassEnrollmentRegistered]
+            allowedActions: [CANCEL]
         meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 }
     NotificationList:
       summary: Danh sách 1 dòng, 1 chưa đọc
@@ -5106,21 +3399,12 @@ components:
     ErrAccountTemporarilyLocked:
       summary: ACCOUNT_TEMPORARILY_LOCKED
       value: { error: { code: ACCOUNT_TEMPORARILY_LOCKED, message: Đăng nhập sai quá 5 lần, details: { retryAfterSeconds: 900 }, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrActivationRequired:
-      summary: ACTIVATION_REQUIRED
-      value: { error: { code: ACTIVATION_REQUIRED, message: SĐT thuộc hồ sơ tại quầy chưa kích hoạt, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrPhoneDuplicated:
       summary: PHONE_DUPLICATED
       value: { error: { code: PHONE_DUPLICATED, message: SĐT đã được dùng, details: { memberId: 55555555-5555-4555-8555-555555555555 }, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrEmailDuplicated:
       summary: EMAIL_DUPLICATED
       value: { error: { code: EMAIL_DUPLICATED, message: Email đã được dùng, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrTokenExpired:
-      summary: TOKEN_EXPIRED
-      value: { error: { code: TOKEN_EXPIRED, message: Link đặt mật khẩu hết hạn hoặc đã dùng, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrInvalidFile:
-      summary: INVALID_FILE
-      value: { error: { code: INVALID_FILE, message: Chỉ nhận JPEG hoặc PNG, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrPendingOrderExists:
       summary: PENDING_ORDER_EXISTS
       value: { error: { code: PENDING_ORDER_EXISTS, message: Đã có đơn chờ thanh toán cho gói này, details: { orderId: 99999999-9999-4999-8999-999999999999 }, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
@@ -5133,57 +3417,24 @@ components:
     ErrAlreadyCheckedIn:
       summary: ALREADY_CHECKED_IN
       value: { error: { code: ALREADY_CHECKED_IN, message: Hội viên chưa check-out lượt trước, details: { checkInId: cccccccc-cccc-4ccc-8ccc-cccccccccccc }, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrInvalidQr:
-      summary: INVALID_QR
-      value: { error: { code: INVALID_QR, message: QR không hợp lệ, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrNoActiveSubscription:
       summary: NO_ACTIVE_SUBSCRIPTION
       value: { error: { code: NO_ACTIVE_SUBSCRIPTION, message: Không có gói còn hiệu lực, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrSubscriptionExpired:
       summary: SUBSCRIPTION_EXPIRED
       value: { error: { code: SUBSCRIPTION_EXPIRED, message: Gói đã hết hạn, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrSubscriptionFrozen:
-      summary: SUBSCRIPTION_FROZEN
-      value: { error: { code: SUBSCRIPTION_FROZEN, message: Gói đang bảo lưu, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrRoleChangeNotAllowed:
-      summary: ROLE_CHANGE_NOT_ALLOWED
-      value: { error: { code: ROLE_CHANGE_NOT_ALLOWED, message: Không đổi được vai trò, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrSubscriptionNotActive:
-      summary: SUBSCRIPTION_NOT_ACTIVE
-      value: { error: { code: SUBSCRIPTION_NOT_ACTIVE, message: Gói không ở trạng thái ACTIVE, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrSubscriptionNotFrozen:
-      summary: SUBSCRIPTION_NOT_FROZEN
-      value: { error: { code: SUBSCRIPTION_NOT_FROZEN, message: Gói không đang bảo lưu, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrFreezeBlockedByAppointments:
-      summary: FREEZE_BLOCKED_BY_APPOINTMENTS
-      value: { error: { code: FREEZE_BLOCKED_BY_APPOINTMENTS, message: Gói còn lịch PT sắp tới, details: { appointmentIds: [eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee] }, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrFreezeLimitReached:
-      summary: FREEZE_LIMIT_REACHED
-      value: { error: { code: FREEZE_LIMIT_REACHED, message: Gói đã bảo lưu 1 lần, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrScheduleConflict:
       summary: SCHEDULE_CONFLICT
-      value: { error: { code: SCHEDULE_CONFLICT, message: 'Trùng lịch PT, hội viên hoặc lớp', details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrStaleVersion:
-      summary: STALE_VERSION
-      value: { error: { code: STALE_VERSION, message: expectedVersion đã cũ, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
+      value: { error: { code: SCHEDULE_CONFLICT, message: Trùng lịch của PT hoặc hội viên, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrNoSessionsAvailable:
       summary: NO_SESSIONS_AVAILABLE
       value: { error: { code: NO_SESSIONS_AVAILABLE, message: Hết buổi có thể đặt, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrOutsideSubscriptionPeriod:
       summary: OUTSIDE_SUBSCRIPTION_PERIOD
-      value: { error: { code: OUTSIDE_SUBSCRIPTION_PERIOD, message: Giờ đề xuất ngoài thời hạn gói, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
+      value: { error: { code: OUTSIDE_SUBSCRIPTION_PERIOD, message: Giờ đặt lịch ngoài thời hạn gói, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrSessionNotEnded:
       summary: SESSION_NOT_ENDED
       value: { error: { code: SESSION_NOT_ENDED, message: Buổi tập chưa kết thúc, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrNoClassBenefit:
-      summary: NO_CLASS_BENEFIT
-      value: { error: { code: NO_CLASS_BENEFIT, message: Gói không có quyền vào lớp, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrClassFull:
-      summary: CLASS_FULL
-      value: { error: { code: CLASS_FULL, message: Lớp đã đủ chỗ, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
-    ErrClassNotOpen:
-      summary: CLASS_NOT_OPEN
-      value: { error: { code: CLASS_NOT_OPEN, message: Lớp đã hủy hoặc đã bắt đầu, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
     ErrCancellationWindowPassed:
       summary: CANCELLATION_WINDOW_PASSED
-      value: { error: { code: CANCELLATION_WINDOW_PASSED, message: Đã quá hạn hủy đăng ký, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }
+      value: { error: { code: CANCELLATION_WINDOW_PASSED, message: Đã tới giờ bắt đầu nên không hủy được, details: null, requestId: 3f2a9c1e-7b4d-4e8a-9f1c-2d3e4f5a6b7c } }

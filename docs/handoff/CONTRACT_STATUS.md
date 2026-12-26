@@ -13,6 +13,8 @@ Giá trị:
 
 **Ghi chú 26/12 (Sơn, rút gọn 20 UC, CR-001):** nhánh `tsonw11-rut-gon-20uc` còn **48 endpoint**. BE và FE đều **Changed** so với `openapi.yaml` hiện tại: bỏ lớp học, kế hoạch tập, khung giờ rảnh, đề xuất lịch, bảo lưu, VNPay, QR, quên mật khẩu, ảnh đại diện, đổi vai trò, xuất Excel, gửi thông báo, gói sắp hết hạn; lịch PT đổi sang accept/reject/cancel/complete không có `version`. Danh sách đầy đủ ở CR-001. openapi: chờ Triển nâng lên 0.3.0, rồi FE chạy `gen:api`. Bảng dưới giữ theo bản 76 API để đối chiếu.
 
+**Cập nhật 26/12 (Triển):** cột openapi của bản 20 UC là **Đủ (0.3.0)** cho cả 48 endpoint, khớp code (nhánh `trienw11-openapi-030`, chờ merge). Thay đổi xem `docs/api/CHANGELOG.md` mục 0.3.0. Sau khi merge FE chạy `npm run gen:api`.
+
 | Nhóm (theo `docs/spec/api-v3.md`) | Số API | openapi | BE | FE | Hẹn BE xong |
 | --- | --- | --- | --- | --- | --- |
 | Xác thực | 7 | Đủ | Đang làm (đủ 7 API gồm quên/đặt lại mật khẩu; e2e xanh 28/11, nhánh `trienw8-be-con-lai`, chờ merge sau PR #26) | Mock | 14/10 (Triển); quên mật khẩu 20/11 (Hồng Anh) |
