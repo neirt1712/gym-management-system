@@ -4,7 +4,7 @@ import { ApiErrorAlert } from '../../../app/feedback/ApiErrorAlert';
 import { useUpdateTrainer, type Trainer } from '../api';
 import { diffTrainer, type TrainerValues as Values } from '../diff';
 
-/** UC33 Admin sửa hồ sơ PT. Ngừng nhận lịch: PT không nhận lịch mới, lịch đã có giữ nguyên. */
+/** UC19 Admin sửa hồ sơ PT. Ngừng nhận lịch: PT không nhận lịch mới, lịch đã có giữ nguyên. */
 export const EditTrainerModal = ({ trainer, onClose }: { trainer: Trainer | null; onClose: () => void }) => {
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();

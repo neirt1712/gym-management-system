@@ -16,7 +16,7 @@ type Values = {
 
 const FIELDS = ['fullName', 'email', 'dob'] as const;
 
-/** UC05 Sửa hồ sơ. SĐT dùng để đăng nhập nên không sửa ở đây. PT sửa thêm chuyên môn, giới thiệu, kinh nghiệm. */
+/** UC03 Sửa hồ sơ. SĐT dùng để đăng nhập nên không sửa ở đây. PT sửa thêm chuyên môn, giới thiệu, kinh nghiệm. */
 export const ProfileForm = ({ me }: { me: Me }) => {
   const [form] = Form.useForm<Values>();
   const update = useUpdateMe();

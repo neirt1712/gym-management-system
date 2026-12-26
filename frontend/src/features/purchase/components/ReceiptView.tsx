@@ -4,9 +4,7 @@ import { formatDate, formatDateTime, formatVND } from '../../../lib/format';
 import { space } from '../../../theme/tokens';
 import type { Receipt } from '../api';
 
-const METHOD_LABEL = { VNPAY: 'VNPay', CASH: 'Tiền mặt' } as const;
-
-/** UC14 Biên lai nội bộ (quyết định 7), in bằng trình duyệt. Phần ngoài biên lai ẩn khi in (`.no-print`). */
+/** UC09 Biên lai nội bộ (quyết định 7), in bằng trình duyệt. Phần ngoài biên lai ẩn khi in (`.no-print`). */
 export const ReceiptView = ({ receipt }: { receipt: Receipt }) => (
   <div className="receipt">
     <Typography.Title level={4} style={{ marginTop: 0 }}>
@@ -23,7 +21,7 @@ export const ReceiptView = ({ receipt }: { receipt: Receipt }) => (
       <Descriptions.Item label="Số tiền">
         <b>{formatVND(receipt.amount)}</b>
       </Descriptions.Item>
-      <Descriptions.Item label="Phương thức">{METHOD_LABEL[receipt.method]}</Descriptions.Item>
+      <Descriptions.Item label="Phương thức">Tiền mặt</Descriptions.Item>
       {receipt.collectedBy && (
         <Descriptions.Item label="Người thu">{receipt.collectedBy.fullName}</Descriptions.Item>
       )}

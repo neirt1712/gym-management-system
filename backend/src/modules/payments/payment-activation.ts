@@ -5,14 +5,12 @@ import { orderEndsOn } from '../orders/order.response';
 
 type Confirmation = {
   paidAt: Date;
-  confirmedBy?: string;
-  gatewayTxnId?: string;
-  gatewayPayload?: Prisma.InputJsonValue;
+  confirmedBy: string;
 };
 
 /** Biên lai dạng BL-YYYYMMDD-NNNN. Khóa theo giao dịch để hai thanh toán cùng lúc không trùng số. */
 const nextReceiptNo = async (tx: Prisma.TransactionClient, paidAt: Date): Promise<string> => {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('orders.receipt_no'))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('orders.receipt_number'))`;
   const prefix = `BL-${todayVn(paidAt).replace(/-/g, '')}-`;
   const last = await tx.order.findFirst({
     where: { receiptNo: { startsWith: prefix } },
@@ -35,11 +33,11 @@ export const activateOrder = async (
   payment: Payment,
   confirmation: Confirmation,
 ): Promise<void> => {
-  const { paidAt, confirmedBy, gatewayTxnId, gatewayPayload } = confirmation;
+  const { paidAt, confirmedBy } = confirmation;
 
   await tx.payment.update({
     where: { id: payment.id },
-    data: { status: 'SUCCESS', paidAt, confirmedBy, gatewayTxnId, gatewayPayload },
+    data: { status: 'SUCCESS', paidAt, confirmedBy },
   });
   await tx.order.update({
     where: { id: order.id },
@@ -57,7 +55,6 @@ export const activateOrder = async (
       packageName: pkg.name,
       totalSessions: order.totalSessionsSnapshot,
       sessionMinutes: order.sessionMinutesSnapshot,
-      includesClass: order.includesClassSnapshot,
       startsOn: order.startsOn,
       endsOn: fromDateOnly(endsOn),
     },

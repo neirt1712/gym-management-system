@@ -31,8 +31,8 @@ describe('lib/errors', () => {
     expect(getErrorDetails(validation)).toBeUndefined();
   });
 
-  it('có thông điệp cho 3 mã mới (Q16, Q21)', () => {
-    for (const code of ['ORDER_NOT_PENDING', 'FREEZE_LIMIT_REACHED', 'CLASS_NOT_OPEN']) {
+  it('có thông điệp cho các mã lỗi của lịch PT và đơn (CR-001)', () => {
+    for (const code of ['ORDER_NOT_PENDING', 'CANCELLATION_WINDOW_PASSED', 'OUTSIDE_SUBSCRIPTION_PERIOD']) {
       expect(getErrorMessage({ error: { code } })).not.toBe('Có lỗi xảy ra. Thử lại sau.');
     }
   });

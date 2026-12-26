@@ -28,7 +28,7 @@ const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
 const vnDay = (days: number): Date =>
   new Date(new Date(Date.now() + 7 * 3600_000 + days * 86400_000).toISOString().slice(0, 10));
 
-type Fixture = { userId: string; memberId: string; phone: string; qr: string };
+type Fixture = { userId: string; memberId: string; phone: string };
 
 describe('Check-in (e2e)', () => {
   let app: INestApplication;
@@ -53,7 +53,7 @@ describe('Check-in (e2e)', () => {
     fullName: string,
     subs: {
       pkg: 'GYM' | 'PT';
-      status?: 'ACTIVE' | 'FROZEN' | 'EXPIRED';
+      status?: 'ACTIVE' | 'EXPIRED';
       from: number;
       to: number;
       name?: string;
@@ -61,7 +61,7 @@ describe('Check-in (e2e)', () => {
   ) => {
     const user = await prisma.user.create({ data: { phone, fullName, role: 'MEMBER' } });
     const member = await prisma.member.create({
-      data: { userId: user.id, memberCode: `HV${phone.slice(-6)}`, qrToken: `qr-${key}` },
+      data: { userId: user.id, memberCode: `HV${phone.slice(-6)}` },
     });
     for (const s of subs) {
       const packageId = s.pkg === 'GYM' ? gymPackage : ptPackage;
@@ -74,7 +74,6 @@ describe('Check-in (e2e)', () => {
           durationUnitSnapshot: 'MONTH',
           totalSessionsSnapshot: s.pkg === 'PT' ? 12 : null,
           sessionMinutesSnapshot: s.pkg === 'PT' ? 60 : null,
-          includesClassSnapshot: false,
           startsOn: vnDay(s.from),
           total: 500000,
           status: 'PAID',
@@ -90,14 +89,13 @@ describe('Check-in (e2e)', () => {
           packageName: s.name ?? (s.pkg === 'GYM' ? 'Gym 1 tháng' : 'PT 12 buổi'),
           totalSessions: s.pkg === 'PT' ? 12 : null,
           sessionMinutes: s.pkg === 'PT' ? 60 : null,
-          includesClass: false,
           startsOn: vnDay(s.from),
           endsOn: vnDay(s.to),
           status: s.status ?? 'ACTIVE',
         },
       });
     }
-    people[key] = { userId: user.id, memberId: member.id, phone, qr: `qr-${key}` };
+    people[key] = { userId: user.id, memberId: member.id, phone };
   };
 
   beforeAll(async () => {
@@ -112,7 +110,7 @@ describe('Check-in (e2e)', () => {
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(CheckInsService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: STAFF, phone: '0900000011', fullName: 'Lễ tân Hòa', role: 'STAFF' },
@@ -154,8 +152,6 @@ describe('Check-in (e2e)', () => {
     await addMember('dung', '0901000004', 'Phạm Dũng', [
       { pkg: 'GYM', status: 'EXPIRED', from: -40, to: -10 },
     ]);
-    // Em: gói đang bảo lưu
-    await addMember('em', '0901000005', 'Đỗ Em', [{ pkg: 'GYM', status: 'FROZEN', from: -10, to: 20 }]);
     // Giang: chưa mua gói nào
     await addMember('giang', '0901000006', 'Vũ Giang', []);
   });
@@ -164,13 +160,12 @@ describe('Check-in (e2e)', () => {
     await app.close();
   });
 
-  describe('UC16 POST /check-ins', () => {
-    it('quét QR: chọn gói hết hạn sớm nhất, cảnh báo còn ≤ 7 ngày', async () => {
-      const res = await checkIn({ qrToken: people.an.qr }).expect(201);
+  describe('UC10 POST /check-ins', () => {
+    it('nhập SĐT: chọn gói hết hạn sớm nhất, cảnh báo còn ≤ 7 ngày', async () => {
+      const res = await checkIn({ phone: people.an.phone }).expect(201);
       expect(res.body).toMatchObject({
         member: { id: people.an.memberId, fullName: 'Nguyễn Văn An', phone: '0901000001' },
         subscription: { packageName: 'Gym 1 tháng', daysLeft: 5 },
-        method: 'QR',
         checkedOutAt: null,
         checkoutType: null,
         checkedInBy: { id: STAFF, fullName: 'Lễ tân Hòa' },
@@ -188,7 +183,6 @@ describe('Check-in (e2e)', () => {
     it('nhập SĐT, chỉ có gói PT ACTIVE: vào được, không trừ buổi PT', async () => {
       const res = await checkIn({ phone: people.binh.phone }).expect(201);
       expect(res.body).toMatchObject({
-        method: 'PHONE',
         subscription: { packageName: 'PT 12 buổi' },
         expiringSoon: false,
       });
@@ -196,29 +190,25 @@ describe('Check-in (e2e)', () => {
     });
 
     it('gói chưa tới ngày bắt đầu hoặc chưa có gói: 422 NO_ACTIVE_SUBSCRIPTION', async () => {
-      const notStarted = await checkIn({ qrToken: people.chi.qr }).expect(422);
+      const notStarted = await checkIn({ phone: people.chi.phone }).expect(422);
       expect(notStarted.body.error.code).toBe('NO_ACTIVE_SUBSCRIPTION');
-      const none = await checkIn({ qrToken: people.giang.qr }).expect(422);
+      const none = await checkIn({ phone: people.giang.phone }).expect(422);
       expect(none.body.error.code).toBe('NO_ACTIVE_SUBSCRIPTION');
     });
 
-    it('gói hết hạn: 422 SUBSCRIPTION_EXPIRED; gói bảo lưu: 422 SUBSCRIPTION_FROZEN', async () => {
-      const expired = await checkIn({ qrToken: people.dung.qr }).expect(422);
+    it('gói hết hạn: 422 SUBSCRIPTION_EXPIRED', async () => {
+      const expired = await checkIn({ phone: people.dung.phone }).expect(422);
       expect(expired.body.error.code).toBe('SUBSCRIPTION_EXPIRED');
-      const frozen = await checkIn({ qrToken: people.em.qr }).expect(422);
-      expect(frozen.body.error.code).toBe('SUBSCRIPTION_FROZEN');
     });
 
-    it('QR không khớp: 422 INVALID_QR; SĐT không khớp: 404 NOT_FOUND', async () => {
-      const qr = await checkIn({ qrToken: 'qr-khong-co' }).expect(422);
-      expect(qr.body.error.code).toBe('INVALID_QR');
+    it('SĐT không khớp: 404 NOT_FOUND', async () => {
       const phone = await checkIn({ phone: '0999999999' }).expect(404);
       expect(phone.body.error.code).toBe('NOT_FOUND');
     });
 
-    it('gửi cả hai hoặc không gửi gì: 400 VALIDATION_ERROR', async () => {
-      const both = await checkIn({ qrToken: people.chi.qr, phone: people.chi.phone }).expect(400);
-      expect(both.body.error.code).toBe('VALIDATION_ERROR');
+    it('không gửi SĐT hoặc gửi qrToken (đã bỏ): 400 VALIDATION_ERROR', async () => {
+      const qr = await checkIn({ qrToken: 'qr-cu' }).expect(400);
+      expect(qr.body.error.code).toBe('VALIDATION_ERROR');
       await checkIn({}).expect(400);
     });
 
@@ -226,14 +216,14 @@ describe('Check-in (e2e)', () => {
       const res = await http()
         .post('/api/v1/check-ins')
         .set('Authorization', memberToken(people.chi))
-        .send({ qrToken: people.chi.qr })
+        .send({ phone: people.chi.phone })
         .expect(403);
       expect(res.body.error.code).toBe('FORBIDDEN');
-      await http().post('/api/v1/check-ins').send({ qrToken: people.chi.qr }).expect(401);
+      await http().post('/api/v1/check-ins').send({ phone: people.chi.phone }).expect(401);
     });
   });
 
-  describe('UC18 GET /check-ins', () => {
+  describe('UC11 GET /check-ins', () => {
     it('Staff xem người đang trong phòng (present=true), mới nhất trước', async () => {
       const res = await http()
         .get('/api/v1/check-ins?present=true')
@@ -267,7 +257,7 @@ describe('Check-in (e2e)', () => {
     });
   });
 
-  describe('UC17 POST /check-ins/{id}/checkout', () => {
+  describe('UC11 POST /check-ins/{id}/checkout', () => {
     it('hội viên tự check-out: SELF; gửi lặp trả lượt hiện tại', async () => {
       const open = await prisma.checkIn.findFirstOrThrow({ where: { memberId: people.an.memberId } });
       const res = await http()
@@ -308,7 +298,7 @@ describe('Check-in (e2e)', () => {
 
   describe('Job 23:59 tự đóng lượt còn mở (quyết định 17)', () => {
     it('đóng mọi lượt chưa check-out với checkoutType AUTO, không đụng lượt đã đóng', async () => {
-      await checkIn({ qrToken: people.an.qr }).expect(201);
+      await checkIn({ phone: people.an.phone }).expect(201);
       const closedBefore = await prisma.checkIn.count({ where: { checkoutType: { in: ['SELF', 'STAFF'] } } });
 
       expect(await service.closeOpenCheckIns()).toBe(1);
@@ -318,7 +308,7 @@ describe('Check-in (e2e)', () => {
         closedBefore,
       );
       // Đóng xong thì check-in lại được
-      await checkIn({ qrToken: people.an.qr }).expect(201);
+      await checkIn({ phone: people.an.phone }).expect(201);
     });
   });
 });

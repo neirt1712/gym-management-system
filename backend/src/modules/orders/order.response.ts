@@ -8,7 +8,6 @@ export const toMemberRef = (member: Member & { user: User }) => ({
   memberCode: member.memberCode,
   fullName: member.user.fullName,
   phone: member.user.phone,
-  avatarUrl: member.user.avatarUrl,
 });
 
 /** openapi: UserRef. */
@@ -37,7 +36,6 @@ export type OrderEntity = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE
 
 const toPaymentSummary = (payment: Payment) => ({
   id: payment.id,
-  method: payment.method,
   amount: payment.amount,
   status: payment.status,
   paidAt: payment.paidAt ? toVnDateTime(payment.paidAt) : null,
@@ -58,7 +56,6 @@ const toReceipt = (order: OrderEntity) => {
     startsOn: toDateOnly(order.startsOn),
     endsOn: orderEndsOn(order),
     amount: paid.amount,
-    method: paid.method,
     collectedBy: paid.confirmer ? toUserRef(paid.confirmer) : null,
   };
 };
@@ -75,7 +72,6 @@ export const toOrderResponse = (order: OrderEntity) => ({
     durationUnit: order.durationUnitSnapshot,
     totalSessions: order.totalSessionsSnapshot,
     sessionMinutes: order.sessionMinutesSnapshot,
-    includesClass: order.includesClassSnapshot,
   },
   startsOn: toDateOnly(order.startsOn),
   endsOn: orderEndsOn(order),

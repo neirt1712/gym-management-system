@@ -4,15 +4,12 @@ import {
   IsArray,
   IsEnum,
   IsIn,
-  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Matches,
   MaxLength,
-  Min,
 } from 'class-validator';
 import { PageQueryDto } from '../../../common/pagination.dto';
 import { DATE_ONLY_PATTERN } from '../../members/dto/create-member.dto';
@@ -34,41 +31,20 @@ export class CreateAppointmentDto {
   note?: string | null;
 }
 
-/** Body của POST /appointments/{id}/proposals (openapi: CreateProposalRequest). */
-export class CreateProposalDto {
-  @IsIn(['COUNTER', 'RESCHEDULE', 'CANCEL'])
-  kind: 'COUNTER' | 'RESCHEDULE' | 'CANCEL';
-
-  @IsOptional()
-  @IsISO8601({ strict: true })
-  startsAt?: string;
-
-  @IsOptional()
+export class RejectAppointmentDto {
   @IsString()
   @MaxLength(500)
-  note?: string | null;
-
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-/** Body của POST /appointments/{id}/accept (openapi: VersionedActionRequest). */
-export class VersionedActionDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-/** Body của POST /appointments/{id}/reject (openapi: RejectProposalRequest). */
-export class RejectProposalDto extends VersionedActionDto {
-  @IsString()
-  @Length(1, 500)
   reason: string;
 }
 
-/** Body của POST /appointments/{id}/complete (openapi: CompleteAppointmentRequest). */
-export class CompleteAppointmentDto extends VersionedActionDto {
+export class CancelAppointmentDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string | null;
+}
+
+export class CompleteAppointmentDto {
   @IsIn(['COMPLETED', 'NO_SHOW'])
   result: 'COMPLETED' | 'NO_SHOW';
 
@@ -78,7 +54,6 @@ export class CompleteAppointmentDto extends VersionedActionDto {
   note?: string | null;
 }
 
-/** Query của GET /appointments. Lọc nhiều trạng thái: `status=PENDING&status=CONFIRMED`. */
 export class ListAppointmentsQueryDto extends PageQueryDto {
   @IsOptional()
   @Matches(DATE_ONLY_PATTERN, { message: 'from phải có dạng YYYY-MM-DD' })

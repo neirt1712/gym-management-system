@@ -21,7 +21,7 @@ const targetPath = (n: Notification, role: string | undefined): string | null =>
   return null;
 };
 
-/** UC42 Thông báo (`/notifications`): lọc chưa đọc, bấm để đánh dấu đã đọc và mở màn liên quan. */
+/** UC20 Thông báo (`/notifications`): lọc chưa đọc, bấm để đánh dấu đã đọc và mở màn liên quan. */
 export const NotificationsPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();

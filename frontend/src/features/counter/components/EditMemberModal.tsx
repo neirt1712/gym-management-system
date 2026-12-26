@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useUpdateMember, type MemberDetail } from '../../members/api';
 import { EditPersonModal } from '../../users/components/EditPersonModal';
 
-/** UC20 Quầy sửa thông tin hội viên. */
+/** UC13 Quầy sửa thông tin hội viên. */
 export const EditMemberModal = ({
   member,
   onClose,

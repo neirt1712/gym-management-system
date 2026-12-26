@@ -22,9 +22,7 @@ const DETAIL = {
   phone: '0901234567',
   email: null,
   dob: null,
-  avatarUrl: null,
   accountStatus: 'ACTIVE',
-  accountActivated: true,
   hasActiveSubscription: false,
   createdAt: '2026-10-08T09:30:00+07:00',
   subscriptions: [],
@@ -36,37 +34,18 @@ const bodyOf = async (fetchMock: ReturnType<typeof mockApi>, method: string) =>
     .clone()
     .json();
 
-describe('Quầy: sửa hồ sơ, lịch sử ra vào (UC18, UC20)', () => {
-  it('sửa hồ sơ chỉ gửi field đã đổi; có lịch sử ra vào', async () => {
+describe('Quầy: sửa hồ sơ hội viên (UC13)', () => {
+  it('sửa hồ sơ chỉ gửi field đã đổi', async () => {
     const fetchMock = mockApi({
       [`GET /members/${MEMBER_ID}`]: { status: 200, body: DETAIL },
       'GET /orders': list([]),
-      'GET /check-ins': list([
-        {
-          id: 'c1',
-          member: {
-            id: MEMBER_ID,
-            memberCode: 'HV000123',
-            fullName: 'Nguyễn Văn An',
-            phone: '0901234567',
-            avatarUrl: null,
-          },
-          subscription: { id: 's1', packageName: 'Gym 1 tháng' },
-          method: 'PHONE',
-          checkedInAt: '2026-12-10T07:00:00+07:00',
-          checkedOutAt: '2026-12-10T08:30:00+07:00',
-          checkoutType: 'AUTO',
-          checkedInBy: null,
-          expiringSoon: false,
-        },
-      ]),
+      'GET /appointments': list([]),
       [`PATCH /members/${MEMBER_ID}`]: { status: 200, body: { ...DETAIL, phone: '0987654321' } },
     });
     renderApp(`/staff/members/${MEMBER_ID}`, 'STAFF');
     const user = userEvent.setup({ delay: null });
 
-    expect(await screen.findByText('Tự đóng cuối ngày', {}, { timeout: 30_000 })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Sửa hồ sơ' }));
+    await user.click(await screen.findByRole('button', { name: 'Sửa hồ sơ' }, { timeout: 30_000 }));
     const dialog = await screen.findByRole('dialog');
     const phone = within(dialog).getByLabelText(/Số điện thoại/);
     await user.clear(phone);
@@ -74,11 +53,7 @@ describe('Quầy: sửa hồ sơ, lịch sử ra vào (UC18, UC20)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
     expect(await screen.findByText('Đã lưu hồ sơ')).toBeInTheDocument();
     expect(await bodyOf(fetchMock, 'PATCH')).toEqual({ phone: '0987654321' });
-    expect(
-      new URL(fetchMock.mock.calls.find(([r]) => r.url.includes('/check-ins'))![0].url).searchParams.get(
-        'memberId',
-      ),
-    ).toBe(MEMBER_ID);
+    expect(screen.queryByRole('button', { name: /Đặt lại mật khẩu|Kích hoạt tài khoản/ })).toBeNull();
   });
 });
 
@@ -107,7 +82,6 @@ describe('So sánh thay đổi trước khi gửi PATCH', () => {
       id: 't1',
       userId: 'u1',
       fullName: 'PT Minh',
-      avatarUrl: null,
       specialties: ['Giảm mỡ'],
       bio: null,
       experienceYears: 3,

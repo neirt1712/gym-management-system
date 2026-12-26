@@ -17,7 +17,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Hộp sửa thông tin cá nhân dùng chung: hội viên tại quầy (UC20) và tài khoản ở màn Admin (UC33). */
+/** Hộp sửa thông tin cá nhân dùng chung: hội viên tại quầy (UC13) và tài khoản ở màn Admin (UC33). */
 export const EditPersonModal = ({
   title,
   person,

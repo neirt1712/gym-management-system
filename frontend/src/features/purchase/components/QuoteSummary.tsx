@@ -15,7 +15,6 @@ export const QuoteSummary = ({ quote }: { quote: OrderQuote }) => (
         {quote.sessionMinutes !== null && `, mỗi buổi ${quote.sessionMinutes} phút`}
       </Descriptions.Item>
     )}
-    <Descriptions.Item label="Vào lớp học">{quote.includesClass ? 'Có' : 'Không'}</Descriptions.Item>
     <Descriptions.Item label="Bắt đầu">{formatDate(quote.startsOn)}</Descriptions.Item>
     <Descriptions.Item label="Kết thúc">{formatDate(quote.endsOn)}</Descriptions.Item>
     <Descriptions.Item label="Tổng tiền">

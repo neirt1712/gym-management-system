@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type Package } from '@prisma/client';
 import { isUUID } from 'class-validator';
-import { AuditService } from '../../common/audit/audit.service';
 import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/http/request-context';
 import { assertFound, assertOwnership } from '../../common/ownership/ownership';
@@ -16,12 +15,9 @@ const fieldError = (field: string, message: string): AppError =>
 
 @Injectable()
 export class OrdersService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  /** UC09. Chỉ tính, không ghi gì vào DB. */
+  /** UC06. Chỉ tính, không ghi gì vào DB. */
   async quote(dto: OrderRequestDto, user: AuthUser) {
     const { pkg, startsOn, endsOn, renewalOf } = await this.prepare(dto, user);
     return {
@@ -34,14 +30,13 @@ export class OrdersService {
       durationUnit: pkg.durationUnit,
       totalSessions: pkg.totalSessions,
       sessionMinutes: pkg.sessionMinutes,
-      includesClass: pkg.includesClass,
       startsOn,
       endsOn,
       renewalOf,
     };
   }
 
-  /** UC09. Tạo đơn PENDING, chụp lại điều khoản gói. Trước khi chọn phương thức, hạn là hết ngày. */
+  /** UC06. Tạo đơn PENDING, chụp lại điều khoản gói. Hạn trả tiền là hết ngày. */
   async create(dto: OrderRequestDto, user: AuthUser) {
     const { pkg, memberId, startsOn, renewalOf } = await this.prepare(dto, user);
 
@@ -52,6 +47,7 @@ export class OrdersService {
     });
 
     try {
+      // CR-001: chỉ trả tiền mặt tại quầy, payment PENDING tạo cùng đơn
       const order = await this.prisma.order.create({
         data: {
           memberId,
@@ -62,11 +58,11 @@ export class OrdersService {
           durationUnitSnapshot: pkg.durationUnit,
           totalSessionsSnapshot: pkg.totalSessions,
           sessionMinutesSnapshot: pkg.sessionMinutes,
-          includesClassSnapshot: pkg.includesClass,
           startsOn: fromDateOnly(startsOn),
           total: pkg.price,
           expiresAt: vnDayEnd(todayVn()),
           createdBy: user.id,
+          payments: { create: { amount: pkg.price } },
         },
         include: ORDER_INCLUDE,
       });
@@ -84,7 +80,7 @@ export class OrdersService {
   }
 
   /**
-   * UC14. MEMBER chỉ thấy đơn của mình. STAFF xem đơn mọi ngày (Q24a, Triển tạm chốt Q17c):
+   * UC09. MEMBER chỉ thấy đơn của mình. STAFF xem đơn mọi ngày (Q24a, Triển tạm chốt Q17c):
    * quyết định 19 chỉ giới hạn giao dịch, quầy cần tra đơn chờ trả của hội viên.
    */
   async list(query: ListOrdersQueryDto, user: AuthUser) {
@@ -119,7 +115,7 @@ export class OrdersService {
     };
   }
 
-  /** UC14, UC12. Nguồn duy nhất để FE biết đã thanh toán xong. */
+  /** UC09, UC08. Nguồn duy nhất để FE biết đã thanh toán xong. */
   async get(id: string, user: AuthUser) {
     const order = await this.load(id);
     assertOwnership(user, { memberUserId: order.member.userId });
@@ -127,7 +123,7 @@ export class OrdersService {
     return toOrderResponse(order);
   }
 
-  /** UC09. Hủy lặp trả đơn hiện tại; Staff/Admin hủy hộ phải có lý do và ghi audit. */
+  /** UC06. Hủy lặp trả đơn hiện tại; Staff/Admin hủy hộ phải có lý do. */
   async cancel(id: string, dto: CancelOrderDto, user: AuthUser) {
     const current = await this.load(id);
     assertOwnership(user, { memberUserId: current.member.userId });
@@ -145,17 +141,6 @@ export class OrdersService {
 
       await tx.payment.updateMany({ where: { orderId: id, status: 'PENDING' }, data: { status: 'FAILED' } });
       await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } });
-      if (onBehalf) {
-        await this.audit.log(tx, {
-          actorId: user.id,
-          action: 'ORDER_CANCEL',
-          targetType: 'order',
-          targetId: id,
-          before: { status: order.status },
-          after: { status: 'CANCELLED' },
-          reason: dto.reason,
-        });
-      }
     });
     return toOrderResponse(await this.load(id));
   }

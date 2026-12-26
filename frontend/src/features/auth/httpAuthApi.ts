@@ -13,7 +13,6 @@ const toSession = ({ accessToken, user }: ApiSession): AuthSession => ({
     role: user.role,
     phone: user.phone,
     email: user.email ?? null,
-    avatarUrl: user.avatarUrl ?? null,
   },
 });
 

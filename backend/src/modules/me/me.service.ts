@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomBytes } from 'crypto';
 import { AppError } from '../../common/errors/app-error';
 import { isEmptyPatch } from '../../common/http/patch';
 import type { AuthUser } from '../../common/http/request-context';
@@ -22,14 +21,14 @@ const isUniqueViolation = (e: unknown): boolean =>
 export class MeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC05, UC15. */
+  /** UC03. */
   async get(authUser: AuthUser) {
     const user = await this.prisma.user.findUnique({ where: { id: authUser.id }, include: ME_INCLUDE });
     if (!user) throw new AppError('UNAUTHENTICATED');
     return toMeResponse(user);
   }
 
-  /** UC05. Không đổi SĐT, vai trò, trạng thái ở đây; nhóm `trainer` chỉ PT được gửi. */
+  /** UC03. Không đổi SĐT, vai trò, trạng thái ở đây; nhóm `trainer` chỉ PT được gửi. */
   async update(dto: UpdateMeDto, authUser: AuthUser) {
     const { trainer, dob, ...fields } = dto;
     if (isEmptyPatch(dto)) {
@@ -54,15 +53,5 @@ export class MeService {
       if (isUniqueViolation(e)) throw new AppError('EMAIL_DUPLICATED');
       throw e;
     }
-  }
-
-  /** UC15, Q6. Mã cũ hết hiệu lực ngay. */
-  async regenerateQrToken(authUser: AuthUser) {
-    const member = await this.prisma.member.update({
-      where: { userId: authUser.id },
-      data: { qrToken: randomBytes(16).toString('hex') },
-      select: { qrToken: true },
-    });
-    return { qrToken: member.qrToken };
   }
 }

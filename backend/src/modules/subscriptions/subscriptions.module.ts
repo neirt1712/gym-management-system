@@ -1,16 +1,15 @@
 import { Module } from '@nestjs/common';
-import { SubscriptionFreezeService } from './subscription-freeze.service';
 import { SubscriptionsController } from './subscriptions.controller';
-import { SubscriptionsJob } from './subscriptions.job';
 import { SubscriptionsService } from './subscriptions.service';
 
 /**
- * Gói hội viên (4 endpoint): xem gói, số buổi theo tháng; bảo lưu, mở lại (job tự mở khi hết kỳ, Q20b).
- * UC: UC10, UC11 · Người làm: Triển (gộp phần của Hồng Anh từ 23/11). Chi tiết: docs/api/openapi.yaml.
+ * Gói hội viên (2 endpoint): xem gói và số buổi PT.
+ * UC07.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [SubscriptionsController],
-  providers: [SubscriptionsService, SubscriptionFreezeService, SubscriptionsJob],
+  providers: [SubscriptionsService],
   exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

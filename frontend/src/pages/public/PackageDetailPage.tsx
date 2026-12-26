@@ -7,7 +7,7 @@ import { usePackage } from '../../features/purchase/api';
 import { formatDuration, formatVND } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
-/** UC07 Chi tiết gói (`/packages/:id`, công khai). Gói đã ngừng bán vẫn xem được nhưng không mua được. */
+/** UC04 Chi tiết gói (`/packages/:id`, công khai). Gói đã ngừng bán vẫn xem được nhưng không mua được. */
 export const PackageDetailPage = () => {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -56,7 +56,6 @@ export const PackageDetailPage = () => {
                   {pkg.totalSessions} buổi, {pkg.sessionMinutes} phút/buổi
                 </Descriptions.Item>
               )}
-              <Descriptions.Item label="Lớp học">{pkg.includesClass ? 'Có' : 'Không'}</Descriptions.Item>
             </Descriptions>
             {pkg.benefits.length > 0 && (
               <Space direction="vertical" size={space.xs} style={{ marginTop: space.md }}>

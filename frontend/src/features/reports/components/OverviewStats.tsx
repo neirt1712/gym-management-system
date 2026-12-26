@@ -13,7 +13,7 @@ const columns: TableColumnsType<PopularPackage> = [
   { title: 'Doanh thu', render: (_, p) => formatVND(p.revenue), align: 'right' },
 ];
 
-/** UC40 Bốn số liệu tổng quan và tối đa 5 gói bán chạy trong khoảng ngày. */
+/** UC20 Bốn số liệu tổng quan và tối đa 5 gói bán chạy trong khoảng ngày. */
 export const OverviewStats = ({ range }: { range: DateRange }) => {
   const { data, isPending, isError, error, refetch } = useReportOverview(range);
 

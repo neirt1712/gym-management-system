@@ -16,7 +16,6 @@ type FormValues = {
   durationUnit: 'MONTH' | 'DAY';
   totalSessions?: number;
   sessionMinutes?: number;
-  includesClass: boolean;
   benefits: string[];
   active: boolean;
 };
@@ -39,7 +38,6 @@ const toFormValues = (pkg?: Package): FormValues =>
         durationUnit: pkg.durationUnit,
         totalSessions: pkg.totalSessions ?? undefined,
         sessionMinutes: pkg.sessionMinutes ?? undefined,
-        includesClass: pkg.includesClass,
         benefits: pkg.benefits,
         active: pkg.status === 'ACTIVE',
       }
@@ -49,13 +47,12 @@ const toFormValues = (pkg?: Package): FormValues =>
         price: 0,
         durationValue: 1,
         durationUnit: 'MONTH',
-        includesClass: false,
         benefits: [],
         active: true,
       };
 
 /**
- * UC08 Thêm hoặc sửa gói (Admin). Gói PT bắt buộc số buổi, phút mỗi buổi; gói GYM gửi hai field này là null.
+ * UC05 Thêm hoặc sửa gói (Admin). Gói PT bắt buộc số buổi, phút mỗi buổi; gói GYM gửi hai field này là null.
  * Không đổi được loại gói khi sửa (openapi). Ảnh gói trong mock chưa có trong API nên chưa làm.
  */
 export const PackageFormModal = ({ open, pkg, onClose }: Props) => {
@@ -88,7 +85,6 @@ export const PackageFormModal = ({ open, pkg, onClose }: Props) => {
       durationUnit: v.durationUnit,
       totalSessions: isPt ? (v.totalSessions ?? null) : null,
       sessionMinutes: isPt ? (v.sessionMinutes ?? null) : null,
-      includesClass: v.includesClass,
       benefits: v.benefits.map((b) => b.trim()).filter(Boolean),
     };
     const status = v.active ? 'ACTIVE' : 'INACTIVE';
@@ -217,9 +213,6 @@ export const PackageFormModal = ({ open, pkg, onClose }: Props) => {
               </Space>
             )}
           </Form.List>
-        </Form.Item>
-        <Form.Item name="includesClass" label="Được vào lớp học" valuePropName="checked">
-          <Switch />
         </Form.Item>
         <Form.Item
           name="active"

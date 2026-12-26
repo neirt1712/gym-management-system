@@ -62,7 +62,6 @@ describe('Báo cáo (e2e)', () => {
         durationUnitSnapshot: 'MONTH',
         totalSessionsSnapshot: packageId === ID.pt ? 10 : null,
         sessionMinutesSnapshot: packageId === ID.pt ? 60 : null,
-        includesClassSnapshot: false,
         startsOn: new Date(paidAt.slice(0, 10)),
         total: amount,
         status: paymentStatus === 'SUCCESS' ? 'PAID' : 'PENDING',
@@ -75,10 +74,8 @@ describe('Báo cáo (e2e)', () => {
     await prisma.payment.create({
       data: {
         orderId: order.id,
-        method: 'CASH',
         amount,
         status: paymentStatus as 'SUCCESS' | 'FAILED',
-        merchantRef: `REF-${n}`,
         paidAt: paymentStatus === 'SUCCESS' ? new Date(paidAt) : null,
       },
     });
@@ -94,7 +91,7 @@ describe('Báo cáo (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Quản trị', role: 'ADMIN' },
@@ -106,9 +103,9 @@ describe('Báo cáo (e2e)', () => {
     });
     await prisma.member.createMany({
       data: [
-        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001', qrToken: 'qr-an' },
-        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002', qrToken: 'qr-binh' },
-        { id: ID.chi, userId: ID.chiUser, memberCode: 'HV000003', qrToken: 'qr-chi' },
+        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001' },
+        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002' },
+        { id: ID.chi, userId: ID.chiUser, memberCode: 'HV000003' },
       ],
     });
     await prisma.package.createMany({
@@ -149,7 +146,7 @@ describe('Báo cáo (e2e)', () => {
       orderId: string,
       startsOn: string,
       endsOn: string,
-      status: 'ACTIVE' | 'EXPIRED' | 'FROZEN',
+      status: 'ACTIVE' | 'EXPIRED',
     ) =>
       prisma.subscription.create({
         data: {
@@ -157,7 +154,6 @@ describe('Báo cáo (e2e)', () => {
           packageId: ID.gym,
           orderId,
           packageName: 'Gym 1 tháng',
-          includesClass: false,
           startsOn: new Date(startsOn),
           endsOn: new Date(endsOn),
           status,
@@ -170,7 +166,6 @@ describe('Báo cáo (e2e)', () => {
     const checkIn = (at: string) => ({
       memberId: ID.an,
       subscriptionId: anSub.id,
-      method: 'QR' as const,
       checkedInAt: new Date(at),
       checkedOutAt: new Date(at),
       checkoutType: 'AUTO' as const,
@@ -191,7 +186,7 @@ describe('Báo cáo (e2e)', () => {
 
   const OCT = 'from=2026-10-01&to=2026-10-31';
 
-  describe('UC40 GET /reports/overview', () => {
+  describe('UC20 GET /reports/overview', () => {
     it('tháng 10: hội viên mới theo đơn PAID đầu tiên, check-in trong kỳ, gói bán chạy; hội viên và gói sắp hết hạn tính theo hôm nay', async () => {
       const res = await http()
         .get(`/api/v1/reports/overview?${OCT}`)
@@ -223,7 +218,7 @@ describe('Báo cáo (e2e)', () => {
     });
   });
 
-  describe('UC39 GET /reports/revenue', () => {
+  describe('UC20 GET /reports/revenue', () => {
     it('theo ngày: đủ 31 kỳ, kỳ trống là 0, tính theo ngày giờ VN, bỏ payment thất bại', async () => {
       const res = await http()
         .get(`/api/v1/reports/revenue?${OCT}`)
@@ -257,61 +252,6 @@ describe('Báo cáo (e2e)', () => {
         .expect(200);
       expect(year.body.series).toEqual([{ period: '2026', amount: 4200000, paymentCount: 5 }]);
       await http().get('/api/v1/reports/revenue?groupBy=WEEK').set('Authorization', admin()).expect(400);
-    });
-  });
-
-  describe('UC40 GET /reports/expiring-subscriptions', () => {
-    it('mặc định 7 ngày: chỉ gói của An; 30 ngày: hết hạn sớm nhất trước; days 91: 400', async () => {
-      const res = await http()
-        .get('/api/v1/reports/expiring-subscriptions')
-        .set('Authorization', admin())
-        .expect(200);
-      expect(res.body.meta.total).toBe(1);
-      expect(res.body.data[0]).toMatchObject({ member: { id: ID.an }, endsOn: vnDay(3), daysLeft: 4 });
-      const wide = await http()
-        .get('/api/v1/reports/expiring-subscriptions?days=30')
-        .set('Authorization', admin())
-        .expect(200);
-      expect(wide.body.data.map((s: { member: { id: string } }) => s.member.id)).toEqual([ID.an, ID.binh]);
-      await http()
-        .get('/api/v1/reports/expiring-subscriptions?days=91')
-        .set('Authorization', admin())
-        .expect(400);
-      await http().get('/api/v1/reports/expiring-subscriptions').set('Authorization', staff()).expect(403);
-    });
-  });
-
-  describe('UC41 GET /reports/export', () => {
-    it('xuất doanh thu: file xlsx, tên file theo khoảng ngày', async () => {
-      const res = await http()
-        .get(`/api/v1/reports/export?report=revenue&${OCT}`)
-        .set('Authorization', admin())
-        .buffer(true)
-        .parse((r, cb) => {
-          const chunks: Buffer[] = [];
-          r.on('data', (c: Buffer) => chunks.push(c));
-          r.on('end', () => cb(null, Buffer.concat(chunks)));
-        })
-        .expect(200);
-      expect(res.headers['content-type']).toContain('spreadsheetml.sheet');
-      expect(res.headers['content-disposition']).toBe(
-        'attachment; filename="doanh-thu_2026-10-01_2026-10-31.xlsx"',
-      );
-      // File xlsx là file zip: bắt đầu bằng "PK"
-      expect((res.body as Buffer).subarray(0, 2).toString()).toBe('PK');
-    });
-
-    it('xuất tổng quan và gói sắp hết hạn: 200; thiếu report: 400; Staff: 403', async () => {
-      await http()
-        .get(`/api/v1/reports/export?report=overview&${OCT}`)
-        .set('Authorization', admin())
-        .expect(200);
-      await http()
-        .get('/api/v1/reports/export?report=expiring-subscriptions')
-        .set('Authorization', admin())
-        .expect(200);
-      await http().get('/api/v1/reports/export').set('Authorization', admin()).expect(400);
-      await http().get('/api/v1/reports/export?report=revenue').set('Authorization', staff()).expect(403);
     });
   });
 });

@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type AppointmentStatus } from '@prisma/client';
 import { isUUID } from 'class-validator';
-import { randomBytes } from 'crypto';
+import * as bcrypt from 'bcrypt';
 import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/http/request-context';
 import { assertFound } from '../../common/ownership/ownership';
+import { BUSINESS } from '../../config/business.config';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateMemberDto } from './dto/create-member.dto';
 import type { ListMembersQueryDto } from './dto/list-members-query.dto';
@@ -36,7 +37,7 @@ export class MembersService {
     };
   }
 
-  /** UC19, UC28. Tìm theo tên không dấu, SĐT hoặc mã; tạo mới nhất trước. */
+  /** UC12. Tìm theo tên không dấu, SĐT hoặc mã; tạo mới nhất trước. */
   async list(query: ListMembersQueryDto, user: AuthUser) {
     const conditions: Prisma.MemberWhereInput[] = [this.scopeFor(user)];
 
@@ -82,7 +83,7 @@ export class MembersService {
     };
   }
 
-  /** UC19, UC28. Kèm gói ACTIVE, FROZEN (số buổi tính sẵn) và lượt đang trong phòng. */
+  /** UC12. Kèm gói ACTIVE (số buổi tính sẵn) và lượt đang trong phòng. */
   async get(id: string, user: AuthUser): Promise<MemberDetailResponse> {
     if (!isUUID(id)) throw new AppError('NOT_FOUND');
     // PT không phụ trách thì NOT_FOUND, không lộ hội viên có tồn tại (common/ownership)
@@ -94,9 +95,10 @@ export class MembersService {
     return this.loadDetail(member.id);
   }
 
-  /** UC20. Tạo tài khoản MEMBER chưa có mật khẩu; kích hoạt sau qua quên mật khẩu hoặc tại quầy. */
+  /** UC13. Quầy tạo tài khoản MEMBER kèm mật khẩu ban đầu (CR-001); hội viên đăng nhập được ngay. */
   async create(dto: CreateMemberDto): Promise<MemberDetailResponse> {
     await this.assertContactFree(dto.phone, dto.email ?? null);
+    const passwordHash = await bcrypt.hash(dto.password, BUSINESS.auth.bcryptCost);
 
     let memberId: string;
     try {
@@ -110,15 +112,10 @@ export class MembersService {
             email: dto.email ?? null,
             dob: dto.dob ? fromDateOnly(dto.dob) : null,
             role: 'MEMBER',
+            passwordHash,
           },
         });
-        const member = await tx.member.create({
-          data: {
-            userId: created.id,
-            memberCode,
-            qrToken: randomBytes(16).toString('hex'),
-          },
-        });
+        const member = await tx.member.create({ data: { userId: created.id, memberCode } });
         return member.id;
       });
     } catch (e) {
@@ -128,7 +125,7 @@ export class MembersService {
     return this.loadDetail(memberId);
   }
 
-  /** UC20. Chỉ đổi field được gửi; đổi SĐT thì SĐT mới là định danh đăng nhập. */
+  /** UC13. Chỉ đổi field được gửi; đổi SĐT thì SĐT mới là định danh đăng nhập. */
   async update(id: string, dto: UpdateMemberDto): Promise<MemberDetailResponse> {
     // DTO có sẵn mọi field (giá trị undefined), nên đếm field được gửi chứ không đếm key
     if (Object.values(dto).every((v) => v === undefined)) {
@@ -194,7 +191,7 @@ export class MembersService {
       include: {
         user: true,
         subscriptions: {
-          where: { status: { in: ['ACTIVE', 'FROZEN'] } },
+          where: { status: 'ACTIVE' },
           orderBy: [{ endsOn: 'asc' }, { id: 'asc' }],
           include: { package: { select: { type: true } } },
         },

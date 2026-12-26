@@ -2,6 +2,9 @@
 
 Hướng dẫn cho người mới clone repo, chạy được backend, frontend và dữ liệu demo trên một máy Windows.
 Nhóm chỉ chạy trên máy local, không có staging hay production (OPEN_QUESTIONS Q23).
+Đây là bản rút gọn 20 UC, 10 bảng (`docs/handoff/rut-gon-20uc.md`).
+
+**Cách nhanh nhất:** cài Node.js 20 và Docker Desktop (hoặc PostgreSQL 16), rồi bấm đúp `chay-demo.bat` ở thư mục gốc. Script làm hết các bước ở mục 2 và mở trình duyệt.
 Chi tiết từng phần: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md), [`tests/api/README.md`](tests/api/README.md).
 
 ## 1. Cần cài trước
@@ -9,19 +12,25 @@ Chi tiết từng phần: [`backend/README.md`](backend/README.md), [`frontend/R
 | Phần mềm | Phiên bản | Dùng để |
 | --- | --- | --- |
 | Node.js | 20 LTS trở lên | Chạy backend và frontend |
-| Docker Desktop | bản mới | Chạy PostgreSQL 16 và MailHog (hộp thư giả) |
+| Docker Desktop (hoặc PostgreSQL 16 cài thẳng) | bản mới | Chạy PostgreSQL 16 |
 | Git | bản mới | Lấy mã nguồn |
 
-Các cổng phải còn trống: `5432` (Postgres), `1025`, `8025` (MailHog), `3000` (backend), `5173` (frontend).
+Các cổng phải còn trống: `5432` (Postgres), `3000` (backend), `5173` (frontend).
 
 ## 2. Chạy lần đầu
 
 Mở PowerShell ở thư mục gốc repo.
 
-**Bước 1: CSDL và hộp thư giả**
+**Bước 1: CSDL**
 
 ```powershell
-docker compose up -d postgres mailhog
+docker compose up -d postgres
+```
+
+Không dùng Docker: cài PostgreSQL 16 (`winget install -e --id PostgreSQL.PostgreSQL.16`) rồi tạo tài khoản và DB:
+
+```powershell
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -c "CREATE USER gym WITH PASSWORD 'gym' CREATEDB;" -c "CREATE DATABASE gym OWNER gym;" -c "ALTER DATABASE gym SET timezone TO 'UTC';"
 ```
 
 **Bước 2: Backend**
@@ -30,15 +39,15 @@ docker compose up -d postgres mailhog
 cd backend
 npm ci
 copy .env.example .env      # rồi mở .env điền giá trị, xem backend/README.md mục 4
-npx prisma migrate deploy   # tạo 18 bảng và ràng buộc
+npx prisma migrate deploy   # tạo 10 bảng và ràng buộc
 npm run seed                # tài khoản mẫu, 5 gói tập
-npm run seed:demo           # dữ liệu demo: đơn, gói, lịch PT, check-in, lớp, bảo lưu, kế hoạch tập
+npm run seed:demo           # dữ liệu demo: đơn, gói hội viên, lịch PT, check-in, thông báo
 npm run start:dev           # chạy ở http://localhost:3000/api/v1
 ```
 
 Kiểm tra: mở `http://localhost:3000/api/v1/health`, thấy `{"status":"ok"}` là được.
 
-Ít nhất phải điền `DATABASE_URL`, `JWT_SECRET`, `SEED_DEFAULT_PASSWORD` trong `backend/.env`. Muốn thanh toán VNPay thì điền thêm 4 biến `VNPAY_*`.
+Ít nhất phải điền `DATABASE_URL`, `JWT_SECRET`, `SEED_DEFAULT_PASSWORD` trong `backend/.env`. Thanh toán chỉ có tiền mặt tại quầy, không cần cấu hình thêm.
 
 **Bước 3: Frontend** (mở cửa sổ PowerShell thứ hai, ở gốc repo)
 
@@ -70,7 +79,7 @@ Frontend tự chuyển các request `/api/v1` sang backend cổng 3000, không c
 ## 4. Những lần chạy sau
 
 ```powershell
-docker compose up -d postgres mailhog
+docker compose up -d postgres
 cd backend;  npm run start:dev       # cửa sổ 1
 cd frontend; npm run dev             # cửa sổ 2
 ```
@@ -81,12 +90,12 @@ Sau khi lấy code mới từ `develop`: chạy lại `npm ci` (backend), `npm i
 
 | Việc | Cách làm | Xem thêm |
 | --- | --- | --- |
-| Xem email (quên mật khẩu, thông báo) | Mở `http://localhost:8025` | `backend/README.md` mục 4 |
-| Thanh toán VNPay sandbox | Cần ngrok, hoặc giả lập IPN bằng script | `docs/handoff/demo-vnpay-sandbox.md` |
+| Kịch bản demo 4 phần | Làm theo từng bước | `docs/handoff/kich-ban-demo.md` |
+| Sơ đồ cơ sở dữ liệu, SQL tạo bảng | Ảnh và file SQL cho báo cáo | `docs/design/erd-gym.png`, `docs/design/gym-schema.sql` |
 | Đặt lại dữ liệu demo trước buổi demo | `powershell -File scripts/reset-demo-db.ps1` (trong `backend/`, xóa sạch DB local) | `backend/README.md` mục 8 |
 | Sao lưu, khôi phục DB | `scripts/backup-db.ps1`, `scripts/restore-db.ps1` | `backend/README.md` mục 7 |
 | Tài liệu API dạng trang web | `npm run docs:api` (trong `backend/`) | `backend/README.md` mục 3 |
-| Test API bằng Postman/Newman | Import `tests/api/gym-be.postman_collection.json` | `tests/api/README.md` |
+| Test API bằng Postman/Newman | Import `tests/api/gym-be.postman_collection.json` (còn theo bản 76 API) | `tests/api/README.md` |
 | Xem dữ liệu bằng pgAdmin (tùy chọn) | `docker compose up -d pgadmin`, mở `http://localhost:5050` | `docker-compose.yml` |
 
 ## 6. Kiểm tra trước khi nộp hoặc mở PR

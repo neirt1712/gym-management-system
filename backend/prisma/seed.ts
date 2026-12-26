@@ -7,7 +7,6 @@
  * Giá, thời hạn của gói là SỐ DEMO, không phải bảng giá thật của phòng tập.
  */
 import { PrismaClient, Prisma, Role } from '@prisma/client';
-import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -128,7 +127,6 @@ async function main(): Promise<void> {
       create: {
         userId: user.id,
         memberCode: `HV${String(i).padStart(6, '0')}`,
-        qrToken: randomBytes(16).toString('hex'),
       },
     });
   }
@@ -152,13 +150,12 @@ async function main(): Promise<void> {
       benefits: ['Tủ đồ', 'Khăn'],
     },
     {
-      name: 'Gym 12 tháng kèm lớp',
+      name: 'Gym 12 tháng',
       type: 'GYM',
       price: 2800000,
       durationValue: 12,
       durationUnit: 'MONTH',
-      includesClass: true,
-      benefits: ['Tủ đồ', 'Khăn', 'Lớp nhóm'],
+      benefits: ['Tủ đồ', 'Khăn', 'Nước uống'],
     },
     {
       name: 'PT 12 buổi',
@@ -171,15 +168,14 @@ async function main(): Promise<void> {
       benefits: ['Kế hoạch tập riêng'],
     },
     {
-      name: 'PT 24 buổi kèm lớp',
+      name: 'PT 24 buổi',
       type: 'PT',
       price: 6600000,
       durationValue: 3,
       durationUnit: 'MONTH',
       totalSessions: 24,
       sessionMinutes: 60,
-      includesClass: true,
-      benefits: ['Kế hoạch tập riêng', 'Lớp nhóm'],
+      benefits: ['Kế hoạch tập riêng', 'Tủ đồ'],
     },
   ];
   for (const p of packages) {

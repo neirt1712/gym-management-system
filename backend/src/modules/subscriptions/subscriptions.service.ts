@@ -13,7 +13,7 @@ import { SUBSCRIPTION_INCLUDE, toMonthlySessions, toSubscriptionResponse } from 
 export class SubscriptionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC10. MEMBER luôn chỉ thấy gói của mình. Số buổi tính từ lịch, không lưu cột. */
+  /** UC07. MEMBER luôn chỉ thấy gói của mình. Số buổi tính từ lịch, không lưu cột. */
   async list(query: ListSubscriptionsQueryDto, user: AuthUser) {
     const where: Prisma.SubscriptionWhereInput = {
       status: query.status ? { in: query.status } : undefined,
@@ -51,7 +51,7 @@ export class SubscriptionsService {
     };
   }
 
-  /** UC10. Kèm số buổi theo tháng; gói GYM là mảng rỗng. */
+  /** UC07. Kèm số buổi theo tháng; gói GYM là mảng rỗng. */
   async get(id: string, user: AuthUser) {
     if (!isUUID(id)) throw new AppError('NOT_FOUND');
     const sub = await this.prisma.subscription.findUnique({ where: { id }, include: SUBSCRIPTION_INCLUDE });

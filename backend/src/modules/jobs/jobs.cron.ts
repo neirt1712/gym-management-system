@@ -18,21 +18,6 @@ export class JobsCron {
     return this.run('Gói hết hạn chuyển EXPIRED', () => this.jobs.expireSubscriptions());
   }
 
-  @Cron(cron.expiringSubscriptionNoticeCron, { name: 'expiring-subscriptions', timeZone: timezone })
-  notifyExpiring() {
-    return this.run('Báo gói sắp hết hạn', () => this.jobs.notifyExpiringSubscriptions());
-  }
-
-  @Cron(cron.appointmentReminderCron, { name: 'appointment-reminder', timeZone: timezone })
-  remindAppointments() {
-    return this.run('Nhắc lịch PT trước 2 giờ', () => this.jobs.remindUpcomingAppointments());
-  }
-
-  @Cron(cron.trainerConfirmReminderCron, { name: 'trainer-confirm-reminder', timeZone: timezone })
-  remindTrainerConfirm() {
-    return this.run('Nhắc PT xác nhận buổi tập', () => this.jobs.remindTrainerConfirm());
-  }
-
   @Cron(cron.expirePendingOrdersCron, { name: 'expire-pending-orders', timeZone: timezone })
   expireOrders() {
     return this.run('Đơn quá hạn chuyển EXPIRED', () => this.jobs.expirePendingOrders());

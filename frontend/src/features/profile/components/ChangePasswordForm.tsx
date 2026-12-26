@@ -10,7 +10,7 @@ type Values = { currentPassword: string; newPassword: string; confirmPassword: s
 const FIELDS = ['currentPassword', 'newPassword'] as const;
 
 /**
- * UC06 Đổi mật khẩu. Sai mật khẩu hiện tại: BE trả 400 VALIDATION_ERROR gắn vào ô `currentPassword`.
+ * UC03 Đổi mật khẩu. Sai mật khẩu hiện tại: BE trả 400 VALIDATION_ERROR gắn vào ô `currentPassword`.
  * Thành công: thiết bị khác bị đăng xuất, thiết bị này nhận phiên mới nên vẫn ở lại trang.
  */
 export const ChangePasswordForm = () => {

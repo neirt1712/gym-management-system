@@ -35,7 +35,7 @@ const toNotificationResponse = (n: Notification): NotificationResponse => ({
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC42. Mới nhất trước; meta.unreadCount là tổng chưa đọc, không phụ thuộc bộ lọc isRead. */
+  /** UC20. Mới nhất trước; meta.unreadCount là tổng chưa đọc, không phụ thuộc bộ lọc isRead. */
   async list(query: ListNotificationsQueryDto, user: AuthUser) {
     const mine: Prisma.NotificationWhereInput = { userId: user.id };
     const where: Prisma.NotificationWhereInput =
@@ -58,7 +58,7 @@ export class NotificationsService {
     };
   }
 
-  /** UC42. Chỉ thông báo của mình; của người khác thì 404 (common/ownership). Gửi lặp vẫn 200. */
+  /** UC20. Chỉ thông báo của mình; của người khác thì 404 (common/ownership). Gửi lặp vẫn 200. */
   async markRead(id: string, user: AuthUser): Promise<NotificationResponse> {
     if (!isUUID(id)) throw new AppError('NOT_FOUND');
     const existing = await this.prisma.notification.findFirst({ where: { id, userId: user.id } });

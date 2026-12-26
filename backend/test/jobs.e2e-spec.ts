@@ -47,7 +47,6 @@ describe('Việc nền, quyết định 17 (e2e)', () => {
         durationUnitSnapshot: 'MONTH',
         totalSessionsSnapshot: packageId === ID.ptPkg ? 10 : null,
         sessionMinutesSnapshot: packageId === ID.ptPkg ? 60 : null,
-        includesClassSnapshot: false,
         startsOn: new Date('2026-11-01'),
         total: 1,
         status: over.status ?? 'PAID',
@@ -67,30 +66,11 @@ describe('Việc nền, quyết định 17 (e2e)', () => {
         packageName: packageId === ID.ptPkg ? 'PT 10 buổi' : 'Gym 1 tháng',
         totalSessions: packageId === ID.ptPkg ? 10 : null,
         sessionMinutes: packageId === ID.ptPkg ? 60 : null,
-        includesClass: false,
         startsOn: new Date('2026-11-01'),
         endsOn: new Date(endsOn),
       },
     });
   };
-  const appt = async (
-    subscriptionId: string,
-    startsAt: string,
-    status: 'CONFIRMED' | 'PENDING' = 'CONFIRMED',
-  ) => {
-    const start = new Date(startsAt);
-    return prisma.appointment.create({
-      data: {
-        memberId: ID.an,
-        subscriptionId,
-        trainerId: ID.pt,
-        status,
-        startsAt: start,
-        endsAt: new Date(start.getTime() + 3600_000),
-      },
-    });
-  };
-
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -100,7 +80,7 @@ describe('Việc nền, quyết định 17 (e2e)', () => {
     prisma = moduleRef.get(PrismaService);
     jobs = moduleRef.get(JobsService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Quản trị', role: 'ADMIN' },
@@ -109,7 +89,7 @@ describe('Việc nền, quyết định 17 (e2e)', () => {
       ],
     });
     await prisma.member.create({
-      data: { id: ID.an, userId: ID.anUser, memberCode: 'HV000001', qrToken: 'qr-an' },
+      data: { id: ID.an, userId: ID.anUser, memberCode: 'HV000001' },
     });
     await prisma.trainer.create({ data: { id: ID.pt, userId: ID.ptUser } });
     await prisma.package.createMany({
@@ -150,59 +130,13 @@ describe('Việc nền, quyết định 17 (e2e)', () => {
     );
   });
 
-  it('08:00: báo gói hết hạn trong 7 ngày tới, chạy lại không gửi lặp', async () => {
-    const inWindow = await sub('2026-12-04');
-    await sub('2026-12-05'); // ngoài 7 ngày (28/11–04/12)
-    const first = await jobs.notifyExpiringSubscriptions(TODAY);
-    // Gồm gói hết hạn hôm nay ở ca trước và gói 04/12
-    expect(first).toBe(2);
-    expect(await jobs.notifyExpiringSubscriptions(TODAY)).toBe(0);
-    const note = await prisma.notification.findFirstOrThrow({ where: { targetId: inWindow.id } });
-    expect(note).toMatchObject({
-      userId: ID.anUser,
-      type: 'SUBSCRIPTION_EXPIRING',
-      targetType: 'SUBSCRIPTION',
-    });
-    expect(note.body).toContain('04/12/2026');
-  });
-
-  it('nhắc lịch PT đã chốt trước 2 giờ cho cả hội viên và PT, một lần; lịch PENDING hoặc xa hơn 2 giờ không nhắc', async () => {
-    const s = await sub('2026-12-20', ID.ptPkg);
-    const soon = await appt(s.id, '2026-11-28T11:30:00+07:00');
-    await appt(s.id, '2026-11-28T13:00:00+07:00'); // còn 3 giờ
-    await appt(s.id, '2026-11-28T11:00:00+07:00', 'PENDING');
-    expect(await jobs.remindUpcomingAppointments(NOW)).toBe(2);
-    expect(await jobs.remindUpcomingAppointments(NOW)).toBe(0);
-    const notes = await prisma.notification.findMany({
-      where: { type: 'APPOINTMENT_REMINDER', targetId: soon.id },
-    });
-    expect(notes.map((x) => x.userId).sort()).toEqual([ID.ptUser, ID.anUser].sort());
-    expect(notes.find((x) => x.userId === ID.anUser)?.body).toContain('11:30 28/11');
-  });
-
-  it('buổi đã kết thúc quá 24 giờ vẫn CONFIRMED: nhắc PT xác nhận, một lần', async () => {
-    const s = await sub('2026-12-21', ID.ptPkg);
-    const old = await appt(s.id, '2026-11-26T08:00:00+07:00'); // kết thúc 09:00 26/11
-    await appt(s.id, '2026-11-27T12:00:00+07:00'); // kết thúc 13:00 27/11, chưa đủ 24 giờ
-    expect(await jobs.remindTrainerConfirm(NOW)).toBe(1);
-    expect(await jobs.remindTrainerConfirm(NOW)).toBe(0);
-    const note = await prisma.notification.findFirstOrThrow({
-      where: { type: 'APPOINTMENT_CONFIRM_REMINDER' },
-    });
-    expect(note).toMatchObject({ userId: ID.ptUser, targetId: old.id });
-  });
-
   it('đơn PENDING quá hạn chuyển EXPIRED, thanh toán đang chờ chuyển FAILED; đơn còn hạn giữ nguyên', async () => {
     const overdue = await order(ID.gym, { status: 'PENDING', expiresAt: new Date(NOW.getTime() - 60_000) });
     const fresh = await order(ID.ptPkg, { status: 'PENDING', expiresAt: new Date(NOW.getTime() + 600_000) });
-    await prisma.payment.create({
-      data: { orderId: overdue.id, method: 'VNPAY', amount: 1, merchantRef: 'REF-OLD' },
-    });
+    const pending = await prisma.payment.create({ data: { orderId: overdue.id, amount: 1 } });
     expect(await jobs.expirePendingOrders(NOW)).toBe(1);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: overdue.id } })).status).toBe('EXPIRED');
     expect((await prisma.order.findUniqueOrThrow({ where: { id: fresh.id } })).status).toBe('PENDING');
-    expect((await prisma.payment.findUniqueOrThrow({ where: { merchantRef: 'REF-OLD' } })).status).toBe(
-      'FAILED',
-    );
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('FAILED');
   });
 });

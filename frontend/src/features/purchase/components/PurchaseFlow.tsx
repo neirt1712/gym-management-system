@@ -5,16 +5,7 @@ import { ApiErrorAlert } from '../../../app/feedback/ApiErrorAlert';
 import { getErrorCode, getErrorDetails, getErrorMessage } from '../../../lib/errors';
 import { TZ } from '../../../lib/format';
 import { space } from '../../../theme/tokens';
-import {
-  useCreateOrder,
-  useQuote,
-  type Order,
-  type OrderQuote,
-  type Package,
-  type Payment,
-  type PaymentMethod,
-} from '../api';
-import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { useCreateOrder, useQuote, type Order, type OrderQuote, type Package } from '../api';
 import { QuoteSummary } from './QuoteSummary';
 
 export type PurchaseFlowProps = {
@@ -23,27 +14,17 @@ export type PurchaseFlowProps = {
   memberId?: string;
   /** Gia hạn: id gói hội viên đang có. */
   renewalOf?: string;
-  /** Quầy thường chỉ cho tiền mặt: `['CASH']`. */
-  methods?: PaymentMethod[];
-  /** Mở đơn (đơn vừa tạo đã chọn tiền mặt, hoặc đơn đang chờ có sẵn). */
+  /** Mở đơn (đơn vừa tạo, hoặc đơn đang chờ có sẵn). Quầy dùng để mở luôn hộp thu tiền. */
   onOpenOrder: (orderId: string) => void;
-  redirect?: (url: string) => void;
 };
 
 const today = () => dayjs().tz(TZ).startOf('day');
 
 /**
- * UC09 Mua gói, dùng chung cho hội viên và quầy (mua hộ):
- * chọn ngày bắt đầu → báo giá (BE tính ngày kết thúc) → tạo đơn → chọn phương thức.
+ * UC06 Mua gói, dùng chung cho hội viên và quầy (mua hộ):
+ * chọn ngày bắt đầu → báo giá (BE tính ngày kết thúc) → tạo đơn → trả tiền mặt tại quầy.
  */
-export const PurchaseFlow = ({
-  pkg,
-  memberId,
-  renewalOf,
-  methods,
-  onOpenOrder,
-  redirect,
-}: PurchaseFlowProps) => {
+export const PurchaseFlow = ({ pkg, memberId, renewalOf, onOpenOrder }: PurchaseFlowProps) => {
   // Gia hạn: để trống thì BE lấy ngày ngay sau khi gói cũ hết hạn. Mua mới: mặc định hôm nay.
   const [startsOn, setStartsOn] = useState<Dayjs | null>(() => (renewalOf ? null : today()));
   const [quote, setQuote] = useState<OrderQuote | null>(null);
@@ -117,12 +98,21 @@ export const PurchaseFlow = ({
       )}
 
       {step === 2 && order && (
-        <PaymentMethodPicker
-          orderId={order.id}
-          methods={methods}
-          redirect={redirect}
-          onCashCreated={(payment: Payment) => onOpenOrder(payment.orderId)}
-        />
+        <Space direction="vertical" size={space.md} style={{ width: '100%' }}>
+          <Alert
+            type="success"
+            showIcon
+            message="Đã tạo đơn"
+            description={
+              memberId
+                ? 'Thu tiền mặt rồi xác nhận để kích hoạt gói cho hội viên.'
+                : 'Ra quầy, đọc số điện thoại để trả tiền mặt trước hạn. Gói có hiệu lực khi quầy xác nhận.'
+            }
+          />
+          <Button type="primary" onClick={() => onOpenOrder(order.id)}>
+            {memberId ? 'Thu tiền ngay' : 'Xem đơn'}
+          </Button>
+        </Space>
       )}
     </Space>
   );

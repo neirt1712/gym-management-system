@@ -34,19 +34,12 @@ describe('Bảo mật chung: giới hạn request, header (e2e)', () => {
     await app.close();
   });
 
-  it('có header bảo mật của helmet; ảnh trong /uploads cho FE khác cổng hiển thị được', async () => {
+  it('có header bảo mật của helmet (mặc định, không còn ảnh tải lên từ CR-001)', async () => {
     const res = await http().get('/api/v1/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
-    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['cross-origin-resource-policy']).toBe('same-origin');
     expect(res.headers['x-powered-by']).toBeUndefined();
-  });
-
-  it('IPN VNPay không bị giới hạn (VNPay có thể gửi lặp nhiều lần)', async () => {
-    for (let i = 0; i < 5; i++) {
-      const res = await http().get('/api/v1/payments/vnpay/ipn?vnp_TxnRef=x&vnp_SecureHash=sai').expect(200);
-      expect(res.body.RspCode).toBeDefined();
-    }
   });
 
   it('quá số request trong 1 phút: 429 RATE_LIMITED đúng định dạng lỗi chung', async () => {

@@ -9,7 +9,7 @@ export type CashToCollect = { paymentId: string; amount: number; memberName: str
 
 type Props = { target: CashToCollect | null; onClose: () => void };
 
-/** UC13 Quầy nhập số tiền đã nhận rồi xác nhận. Khóa nút khi đang gửi; gửi lặp không tạo gói hai lần (BE). */
+/** UC08 Quầy nhập số tiền đã nhận rồi xác nhận. Khóa nút khi đang gửi; gửi lặp không tạo gói hai lần (BE). */
 export const CashConfirmModal = ({ target, onClose }: Props) => {
   const { message } = App.useApp();
   const [form] = Form.useForm<{ receivedAmount: number }>();

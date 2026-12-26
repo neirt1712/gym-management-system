@@ -1,5 +1,5 @@
 import type { AppointmentStatus, Prisma } from '@prisma/client';
-import { addDays, daysLeft } from '../../common/time/vn-date';
+import { daysLeft } from '../../common/time/vn-date';
 import { toDateOnly, toSessionCounts } from '../members/member.response';
 import { toMemberRef, toPackageRef } from '../orders/order.response';
 
@@ -9,17 +9,6 @@ export const SUBSCRIPTION_INCLUDE = {
 } satisfies Prisma.SubscriptionInclude;
 
 export type SubscriptionEntity = Prisma.SubscriptionGetPayload<{ include: typeof SUBSCRIPTION_INCLUDE }>;
-
-const toFreezeInfo = (sub: SubscriptionEntity) => {
-  if (!sub.frozenFrom || !sub.frozenDays) return null;
-  const frozenFrom = toDateOnly(sub.frozenFrom);
-  return {
-    frozenFrom,
-    frozenDays: sub.frozenDays,
-    frozenUntil: addDays(frozenFrom, sub.frozenDays - 1),
-    reason: sub.freezeReason ?? '',
-  };
-};
 
 /** openapi: Subscription. */
 export const toSubscriptionResponse = (
@@ -38,10 +27,8 @@ export const toSubscriptionResponse = (
     endsOn,
     daysLeft: daysLeft(endsOn),
     status: sub.status,
-    includesClass: sub.includesClass,
     sessionMinutes: sub.sessionMinutes,
     sessions: sub.totalSessions === null ? null : toSessionCounts(sub.totalSessions, countByStatus),
-    freeze: toFreezeInfo(sub),
   };
 };
 

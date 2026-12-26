@@ -15,9 +15,7 @@ const MEMBER = {
   phone: '0901234567',
   email: null,
   dob: null,
-  avatarUrl: null,
   accountStatus: 'ACTIVE',
-  accountActivated: true,
   hasActiveSubscription: false,
   createdAt: '2026-10-08T09:30:00+07:00',
 };
@@ -31,14 +29,9 @@ const PAYMENT = {
     memberCode: MEMBER.memberCode,
     fullName: MEMBER.fullName,
     phone: MEMBER.phone,
-    avatarUrl: null,
   },
-  method: 'CASH',
   amount: 500000,
   status: 'PENDING',
-  merchantRef: 'GYM20261108090000ABCD',
-  gatewayTxnId: null,
-  checkoutUrl: null,
   confirmedBy: null,
   paidAt: null,
   createdAt: '2026-11-08T09:00:00+07:00',
@@ -49,7 +42,7 @@ const list = (items: unknown[]) => ({
   body: { data: items, meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } },
 });
 
-describe('Quầy: hội viên (UC19, UC20)', () => {
+describe('Quầy: hội viên (UC12, UC13)', () => {
   it('danh sách hiện hội viên, bấm Xem thì mở chi tiết', async () => {
     mockApi({
       'GET /members': list([MEMBER]),
@@ -81,7 +74,7 @@ describe('Quầy: hội viên (UC19, UC20)', () => {
     expect(await screen.findByRole('link', { name: 'Hội viên' })).toHaveAttribute('href', '/admin/members');
   });
 
-  it('thêm hội viên xong thì mở hồ sơ vừa tạo', async () => {
+  it('thêm hội viên kèm mật khẩu ban đầu, xong thì mở hồ sơ vừa tạo', async () => {
     const fetchMock = mockApi({
       'GET /members': list([]),
       'POST /members': { status: 201, body: MEMBER_DETAIL },
@@ -96,6 +89,9 @@ describe('Quầy: hội viên (UC19, UC20)', () => {
     await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Thêm hội viên' }));
+    expect(await within(dialog).findByText('Nhập mật khẩu')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Mật khẩu ban đầu'), 'matkhau123');
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm hội viên' }));
 
     expect(await screen.findByRole('heading', { name: 'Nguyễn Văn An' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/staff/members/${MEMBER.id}`);
@@ -105,11 +101,12 @@ describe('Quầy: hội viên (UC19, UC20)', () => {
       phone: '0901234567',
       email: null,
       dob: null,
+      password: 'matkhau123',
     });
   });
 });
 
-describe('Quầy: xác nhận tiền mặt (UC13)', () => {
+describe('Quầy: xác nhận tiền mặt (UC08)', () => {
   it('nhập đúng số tiền thì gửi confirm-cash', async () => {
     const fetchMock = mockApi({
       'GET /payments': list([PAYMENT]),

@@ -55,7 +55,6 @@ describe('PT (e2e)', () => {
 
   const d1 = vnDay(1);
   const d2 = vnDay(2);
-  const d5 = vnDay(5);
 
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret';
@@ -68,7 +67,7 @@ describe('PT (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Quản trị', role: 'ADMIN' },
@@ -88,8 +87,8 @@ describe('PT (e2e)', () => {
     });
     await prisma.member.createMany({
       data: [
-        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001', qrToken: 'qr-an' },
-        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002', qrToken: 'qr-binh' },
+        { id: ID.an, userId: ID.anUser, memberCode: 'HV000001' },
+        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000002' },
       ],
     });
     await prisma.trainer.createMany({
@@ -120,7 +119,6 @@ describe('PT (e2e)', () => {
       durationUnitSnapshot: 'MONTH' as const,
       totalSessionsSnapshot: 12,
       sessionMinutesSnapshot: 60,
-      includesClassSnapshot: false,
       startsOn: new Date(vnDay(-10)),
       total: 3600000,
       status: 'PAID' as const,
@@ -136,7 +134,6 @@ describe('PT (e2e)', () => {
       packageName: 'PT 12 buổi',
       totalSessions: 12,
       sessionMinutes: 60,
-      includesClass: false,
       startsOn: new Date(vnDay(-10)),
       endsOn: new Date(vnDay(50)),
     });
@@ -165,23 +162,13 @@ describe('PT (e2e)', () => {
         appt(ID.binh, ID.binhSub, 'PENDING', d1),
       ],
     });
-    // Lớp của Cường ngày thứ 5: là giờ bận
-    await prisma.class.create({
-      data: {
-        name: 'Tăng cơ',
-        trainerId: ID.cuong,
-        capacity: 10,
-        startsAt: new Date(at(d5, '18:00')),
-        endsAt: new Date(at(d5, '19:00')),
-      },
-    });
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  describe('UC21 GET /trainers', () => {
+  describe('UC14 GET /trainers', () => {
     it('khách chỉ thấy PT ACTIVE, không có SĐT, email', async () => {
       const res = await http().get('/api/v1/trainers').expect(200);
       expect(res.body.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
@@ -190,7 +177,6 @@ describe('PT (e2e)', () => {
           id: ID.cuong,
           userId: ID.cuongUser,
           fullName: 'Lê Minh Cường',
-          avatarUrl: null,
           specialties: ['Giảm mỡ', 'Tăng cơ'],
           bio: null,
           experienceYears: 5,
@@ -230,7 +216,7 @@ describe('PT (e2e)', () => {
     });
   });
 
-  describe('UC21 GET /trainers/{id}', () => {
+  describe('UC14 GET /trainers/{id}', () => {
     it('xem được cả hồ sơ INACTIVE', async () => {
       const res = await http().get(`/api/v1/trainers/${ID.dung}`).expect(200);
       expect(res.body).toMatchObject({ id: ID.dung, status: 'INACTIVE', fullName: 'Phạm Dũng' });
@@ -244,7 +230,7 @@ describe('PT (e2e)', () => {
     });
   });
 
-  describe('UC33 PATCH /trainers/{id}', () => {
+  describe('UC19 PATCH /trainers/{id}', () => {
     it('Admin sửa tên (lưu ở users) và chuyên môn', async () => {
       const res = await http()
         .patch(`/api/v1/trainers/${ID.dung}`)
@@ -283,167 +269,6 @@ describe('PT (e2e)', () => {
         .send({ bio: 'x' })
         .expect(404);
       await http().patch(`/api/v1/trainers/${ID.cuong}`).send({ bio: 'x' }).expect(401);
-    });
-  });
-
-  describe('UC22 PUT, UC23 GET /trainers/{id}/availability', () => {
-    it('PT thay khung giờ của mình; GET trả slots và giờ bận (lịch CONFIRMED, lớp)', async () => {
-      const put = await http()
-        .put(`/api/v1/trainers/${ID.cuong}/availability`)
-        .set('Authorization', cuong())
-        .send({
-          from: d1,
-          to: d5,
-          slots: [
-            { startsAt: at(d2, '08:00'), endsAt: at(d2, '12:00') },
-            { startsAt: at(d1, '17:00'), endsAt: at(d1, '21:00') },
-          ],
-        })
-        .expect(200);
-      expect(put.body.slots.map((s: { startsAt: string }) => s.startsAt)).toEqual([
-        at(d1, '17:00'),
-        at(d2, '08:00'),
-      ]);
-      expect(put.body.busy).toEqual([
-        { startsAt: at(d2, '09:00'), endsAt: at(d2, '10:00') },
-        { startsAt: at(d5, '18:00'), endsAt: at(d5, '19:00') },
-      ]);
-
-      // Thay lại chỉ ngày d1: khung ngày d2 nằm ngoài khoảng nên giữ nguyên
-      await http()
-        .put(`/api/v1/trainers/${ID.cuong}/availability`)
-        .set('Authorization', admin())
-        .send({ from: d1, to: d1, slots: [] })
-        .expect(200);
-      const get = await http()
-        .get(`/api/v1/trainers/${ID.cuong}/availability?from=${d1}&to=${d5}`)
-        .expect(200);
-      expect(get.body).toMatchObject({ trainerId: ID.cuong, from: d1, to: d5 });
-      expect(get.body.slots).toEqual([
-        { id: expect.any(String), startsAt: at(d2, '08:00'), endsAt: at(d2, '12:00') },
-      ]);
-    });
-
-    it('GET mặc định lấy 4 tuần từ hôm nay', async () => {
-      const res = await http().get(`/api/v1/trainers/${ID.cuong}/availability`).expect(200);
-      expect(res.body.from).toBe(vnDay(0));
-      expect(res.body.to).toBe(vnDay(27));
-    });
-
-    it('GET khoảng quá 35 ngày hoặc to trước from: 400; PT không có: 404', async () => {
-      await http()
-        .get(`/api/v1/trainers/${ID.cuong}/availability?from=${d1}&to=${vnDay(40)}`)
-        .expect(400);
-      await http().get(`/api/v1/trainers/${ID.cuong}/availability?from=${d5}&to=${d1}`).expect(400);
-      await http().get(`/api/v1/trainers/${UNKNOWN_ID}/availability`).expect(404);
-    });
-
-    it('PUT chồng giờ, ra ngoài khoảng, endsAt trước startsAt: 400 kèm field slots[i]', async () => {
-      const send = (slots: { startsAt: string; endsAt: string }[]) =>
-        http()
-          .put(`/api/v1/trainers/${ID.cuong}/availability`)
-          .set('Authorization', cuong())
-          .send({ from: d1, to: d2, slots })
-          .expect(400);
-      const overlap = await send([
-        { startsAt: at(d1, '08:00'), endsAt: at(d1, '10:00') },
-        { startsAt: at(d1, '09:00'), endsAt: at(d1, '11:00') },
-      ]);
-      expect(overlap.body.error.details).toEqual([
-        { field: 'slots[1].startsAt', messages: expect.any(Array) },
-      ]);
-      const outside = await send([{ startsAt: at(d5, '08:00'), endsAt: at(d5, '10:00') }]);
-      expect(outside.body.error.details[0].field).toBe('slots[0].startsAt');
-      const reversed = await send([{ startsAt: at(d1, '10:00'), endsAt: at(d1, '08:00') }]);
-      expect(reversed.body.error.details[0].field).toBe('slots[0].endsAt');
-      // Dữ liệu cũ giữ nguyên khi lỗi
-      expect(await prisma.trainerAvailability.count({ where: { trainerId: ID.cuong } })).toBe(1);
-    });
-
-    it('PUT chồng với khung cũ vắt qua mép khoảng: 400 kèm field slots[i], khung cũ giữ nguyên', async () => {
-      const d3 = vnDay(3);
-      await prisma.trainerAvailability.create({
-        data: {
-          trainerId: ID.cuong,
-          startsAt: new Date(at(d3, '22:00')),
-          endsAt: new Date(at(vnDay(4), '02:00')),
-        },
-      });
-      const res = await http()
-        .put(`/api/v1/trainers/${ID.cuong}/availability`)
-        .set('Authorization', cuong())
-        .send({
-          from: d3,
-          to: d3,
-          slots: [
-            { startsAt: at(d3, '08:00'), endsAt: at(d3, '09:00') },
-            { startsAt: at(d3, '21:00'), endsAt: at(d3, '23:00') },
-          ],
-        })
-        .expect(400);
-      expect(res.body.error.details).toEqual([{ field: 'slots[1].startsAt', messages: expect.any(Array) }]);
-      expect(await prisma.trainerAvailability.count({ where: { trainerId: ID.cuong } })).toBe(2);
-    });
-
-    it('PT sửa khung của PT khác: 404; hội viên: 403; không token: 401', async () => {
-      const body = { from: d1, to: d1, slots: [] };
-      await http()
-        .put(`/api/v1/trainers/${ID.dung}/availability`)
-        .set('Authorization', cuong())
-        .send(body)
-        .expect(404);
-      await http()
-        .put(`/api/v1/trainers/${ID.cuong}/availability`)
-        .set('Authorization', member())
-        .send(body)
-        .expect(403);
-      await http().put(`/api/v1/trainers/${ID.cuong}/availability`).send(body).expect(401);
-    });
-  });
-
-  describe('UC28 GET /trainers/{id}/members', () => {
-    it('hội viên phụ trách, buổi sắp tới gần nhất trước, kèm gói PT và số buổi', async () => {
-      const res = await http()
-        .get(`/api/v1/trainers/${ID.cuong}/members`)
-        .set('Authorization', cuong())
-        .expect(200);
-      expect(res.body.meta).toEqual({ page: 1, pageSize: 20, total: 2, totalPages: 1 });
-      expect(res.body.data.map((r: { member: { id: string } }) => r.member.id)).toEqual([ID.binh, ID.an]);
-      expect(res.body.data[1]).toEqual({
-        member: {
-          id: ID.an,
-          memberCode: 'HV000001',
-          fullName: 'Nguyễn Văn An',
-          phone: '0901234567',
-          avatarUrl: null,
-        },
-        subscriptions: [
-          expect.objectContaining({
-            id: ID.anSub,
-            type: 'PT',
-            status: 'ACTIVE',
-            sessions: { total: 12, used: 1, held: 1, remaining: 11, bookable: 10 },
-          }),
-        ],
-        nextAppointmentAt: at(d2, '09:00'),
-      });
-    });
-
-    it('Admin xem được; tìm theo mã hội viên', async () => {
-      const res = await http()
-        .get(`/api/v1/trainers/${ID.cuong}/members?q=hv000002`)
-        .set('Authorization', admin())
-        .expect(200);
-      expect(res.body.data.map((r: { member: { id: string } }) => r.member.id)).toEqual([ID.binh]);
-    });
-
-    it('PT xem của PT khác: 404; hội viên: 403; pageSize sai: 400', async () => {
-      await http().get(`/api/v1/trainers/${ID.dung}/members`).set('Authorization', cuong()).expect(404);
-      await http().get(`/api/v1/trainers/${ID.cuong}/members`).set('Authorization', member()).expect(403);
-      await http()
-        .get(`/api/v1/trainers/${ID.cuong}/members?pageSize=0`)
-        .set('Authorization', admin())
-        .expect(400);
     });
   });
 });

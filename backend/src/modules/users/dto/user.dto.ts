@@ -130,18 +130,9 @@ export class UpdateUserStatusDto {
   @IsEnum(UserStatus)
   status: UserStatus;
 
+  /** CR-001: không bắt buộc. */
+  @IsOptional()
   @IsString()
   @Length(1, 500)
-  reason: string;
-}
-
-/** Body của PATCH /users/{id}/role. */
-export class UpdateUserRoleDto {
-  /** MEMBER lọt qua kiểm tra để service trả 422 ROLE_CHANGE_NOT_ALLOWED đúng mô tả openapi. */
-  @IsIn(['ADMIN', 'STAFF', 'TRAINER', 'MEMBER'])
-  role: 'ADMIN' | 'STAFF' | 'TRAINER' | 'MEMBER';
-
-  @IsString()
-  @Length(1, 500)
-  reason: string;
+  reason?: string;
 }

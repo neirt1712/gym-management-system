@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/http/request-context';
 import { CancelOrderDto, ListOrdersQueryDto, OrderRequestDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
-/** Đơn hàng: UC09 (báo giá, tạo, hủy), UC14 (lịch sử, chi tiết). */
+/** Đơn hàng: UC06 (báo giá, tạo, hủy), UC09 (lịch sử, chi tiết). */
 @Controller('orders')
 @Roles('MEMBER', 'STAFF', 'ADMIN')
 export class OrdersController {

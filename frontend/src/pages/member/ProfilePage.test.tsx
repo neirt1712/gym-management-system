@@ -10,11 +10,10 @@ const ME = {
   phone: '0901234567',
   email: 'an.nguyen@example.com',
   dob: null,
-  avatarUrl: null,
   role: 'MEMBER',
   status: 'ACTIVE',
   shift: null,
-  member: { id: 'm1', memberCode: 'HV000123', qrToken: 'qr', hasActiveSubscription: true },
+  member: { id: 'm1', memberCode: 'HV000123', hasActiveSubscription: true },
   trainer: null,
   createdAt: '2026-10-05T09:00:00+07:00',
 };

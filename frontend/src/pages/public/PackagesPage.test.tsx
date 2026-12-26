@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi } from '../../test/mockApi';
@@ -21,7 +21,7 @@ const listOf = (items: unknown[]) => ({
   body: { data: items, meta: { page: 1, pageSize: 100, total: items.length, totalPages: 1 } },
 });
 
-describe('PackagesPage (UC07)', () => {
+describe('PackagesPage (UC04)', () => {
   it('hội viên thấy danh sách gói và bấm Mua gói thì sang trang mua', async () => {
     mockApi({
       'GET /packages': listOf([PACKAGE_GYM, PACKAGE_PT]),
@@ -89,21 +89,12 @@ describe('PackagesPage (UC07)', () => {
     ).toBe(true);
   });
 
-  it('chọn 2 gói rồi bấm So sánh thì thấy hai gói cạnh nhau', async () => {
+  it('không còn so sánh gói (CR-001)', async () => {
     mockApi({ 'GET /packages': listOf([PACKAGE_GYM, PACKAGE_PT]) });
     renderApp('/packages');
-    const user = userEvent.setup();
-
     await screen.findByText('PT 12 buổi');
-    const compareBtn = screen.getByRole('button', { name: /So sánh \(0\/3\)/ });
-    expect(compareBtn).toBeDisabled();
-    for (const box of screen.getAllByRole('checkbox', { name: 'So sánh' })) await user.click(box);
-    await user.click(screen.getByRole('button', { name: /So sánh \(2\/3\)/ }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('columnheader', { name: 'PT 12 buổi' })).toBeInTheDocument();
-    expect(within(dialog).getByText('12 buổi, 60 phút/buổi')).toBeInTheDocument();
-    expect(within(dialog).getByText('500.000 ₫')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'So sánh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /So sánh/ })).toBeNull();
   });
 
   it('chi tiết gói đang bán có nút Mua gói', async () => {

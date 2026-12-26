@@ -70,7 +70,7 @@ describe('Khung backend (e2e)', () => {
     jwt = moduleRef.get(JwtService);
 
     const prisma = moduleRef.get(PrismaService);
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: MEMBER_ID, phone: '0901234567', fullName: 'Hội viên', role: 'MEMBER' },

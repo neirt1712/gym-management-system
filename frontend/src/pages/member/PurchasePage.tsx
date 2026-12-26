@@ -6,7 +6,7 @@ import { PurchaseFlow } from '../../features/purchase/components/PurchaseFlow';
 import { formatDuration, formatVND } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
-/** UC09 Hội viên tự mua gói (`/member/purchase/:packageId`). Danh mục gói dẫn tới đây. */
+/** UC06 Hội viên tự mua gói (`/member/purchase/:packageId`). Danh mục gói dẫn tới đây. */
 export const PurchasePage = () => {
   const { packageId = '' } = useParams();
   const navigate = useNavigate();
