@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFakeAuthApi, DEMO_PASSWORD, DESK_PROFILE_PHONE } from './fakeAuthApi';
+import { createFakeAuthApi, DEMO_PASSWORD } from './fakeAuthApi';
 
 const api = createFakeAuthApi({ delayMs: 0 });
 
@@ -66,14 +66,11 @@ describe('fakeAuthApi', () => {
     expect((await fresh.refresh())?.user.phone).toBe('0912345678');
   });
 
-  it('đăng ký trùng SĐT trả PHONE_DUPLICATED; SĐT có hồ sơ tại quầy trả ACTIVATION_REQUIRED', async () => {
+  it('đăng ký trùng SĐT trả PHONE_DUPLICATED', async () => {
     const fresh = createFakeAuthApi({ delayMs: 0 });
     await expect(
       fresh.register({ fullName: 'A', phone: '0901234567', password: 'matkhau123' }),
     ).rejects.toMatchObject({ error: { code: 'PHONE_DUPLICATED' } });
-    await expect(
-      fresh.register({ fullName: 'A', phone: DESK_PROFILE_PHONE, password: 'matkhau123' }),
-    ).rejects.toMatchObject({ error: { code: 'ACTIVATION_REQUIRED' } });
   });
 
   it('đổi mật khẩu: sai mật khẩu hiện tại thì lỗi gắn vào ô currentPassword', async () => {

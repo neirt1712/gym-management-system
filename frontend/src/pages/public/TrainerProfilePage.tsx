@@ -1,21 +1,19 @@
-import { Avatar, Button, Card, Col, List, Row, Skeleton, Space, Tag, Typography } from 'antd';
+import { Avatar, Button, Card, Skeleton, Space, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { EmptyState, ErrorState, PageHeader } from '../../components';
+import { ErrorState, PageHeader } from '../../components';
 import { BookAppointmentDrawer } from '../../features/appointments/components/BookAppointmentDrawer';
 import { useAuth } from '../../features/auth';
-import { useAvailability, useTrainer } from '../../features/trainers/api';
-import { formatTimeRange } from '../../lib/format';
+import { useTrainer } from '../../features/trainers/api';
 import { space } from '../../theme/tokens';
 
-/** UC21 Hồ sơ PT (`/trainers/:id`): chuyên môn, giới thiệu, khung giờ rảnh 4 tuần; hội viên đặt lịch (UC23). */
+/** UC14 Hồ sơ PT (`/trainers/:id`): chuyên môn, kinh nghiệm, giới thiệu; hội viên đặt lịch (UC15). */
 export const TrainerProfilePage = () => {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [booking, setBooking] = useState(false);
   const trainer = useTrainer(id);
-  const availability = useAvailability(id);
   const canBook = !user || user.role === 'MEMBER';
 
   if (trainer.isPending) return <Skeleton active paragraph={{ rows: 8 }} />;
@@ -33,9 +31,7 @@ export const TrainerProfilePage = () => {
       <PageHeader
         title={
           <Space>
-            <Avatar src={t.avatarUrl ?? undefined} size={56}>
-              {t.fullName.charAt(0)}
-            </Avatar>
+            <Avatar size={56}>{t.fullName.charAt(0)}</Avatar>
             {t.fullName}
           </Space>
         }
@@ -48,36 +44,19 @@ export const TrainerProfilePage = () => {
           )
         }
       />
-      <Row gutter={[space.lg, space.lg]}>
-        <Col xs={24} lg={10}>
-          <Card title="Giới thiệu">
-            <Space wrap style={{ marginBottom: space.md }}>
-              {t.specialties.map((s) => (
-                <Tag key={s}>{s}</Tag>
-              ))}
-            </Space>
-            <Typography.Paragraph>{t.bio ?? 'PT chưa viết giới thiệu.'}</Typography.Paragraph>
-          </Card>
-        </Col>
-        <Col xs={24} lg={14}>
-          <Card title="Khung giờ rảnh 4 tuần tới">
-            {availability.isPending ? (
-              <Skeleton active />
-            ) : availability.isError ? (
-              <ErrorState error={availability.error} onRetry={() => void availability.refetch()} />
-            ) : availability.data.slots.length === 0 ? (
-              <EmptyState description="PT chưa mở khung giờ nào" />
-            ) : (
-              <List
-                size="small"
-                dataSource={availability.data.slots}
-                renderItem={(s) => <List.Item>{formatTimeRange(s.startsAt, s.endsAt)}</List.Item>}
-                pagination={{ pageSize: 10, size: 'small' }}
-              />
-            )}
-          </Card>
-        </Col>
-      </Row>
+      <Card title="Giới thiệu" style={{ maxWidth: 720 }}>
+        <Space wrap style={{ marginBottom: space.md }}>
+          {t.specialties.map((s) => (
+            <Tag key={s}>{s}</Tag>
+          ))}
+        </Space>
+        <Typography.Paragraph>{t.bio ?? 'PT chưa viết giới thiệu.'}</Typography.Paragraph>
+        {canBook && (
+          <Typography.Text type="secondary">
+            Chọn giờ bạn muốn tập khi đặt lịch, PT sẽ đồng ý hoặc từ chối.
+          </Typography.Text>
+        )}
+      </Card>
       {user?.role === 'MEMBER' && (
         <BookAppointmentDrawer
           open={booking}

@@ -14,7 +14,7 @@ type Props = {
   onOrderReady: (orderId: string) => void;
 };
 
-/** UC09 Quầy mua gói hộ: chọn gói rồi dùng chung PurchaseFlow, chỉ cho tiền mặt. */
+/** UC06 Quầy mua gói hộ: chọn gói rồi dùng chung PurchaseFlow, thu tiền mặt ngay sau khi tạo đơn. */
 export const BuyForMemberDrawer = ({ open, memberId, memberName, onClose, onOrderReady }: Props) => {
   const [packageId, setPackageId] = useState<string>();
   const { data, isPending } = usePackages({ pageSize: 100 });
@@ -48,7 +48,6 @@ export const BuyForMemberDrawer = ({ open, memberId, memberName, onClose, onOrde
             key={pkg.id}
             pkg={pkg}
             memberId={memberId}
-            methods={['CASH']}
             onOpenOrder={(orderId) => {
               close();
               onOrderReady(orderId);

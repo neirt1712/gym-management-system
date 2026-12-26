@@ -15,7 +15,7 @@ const bodyOf = async (fetchMock: ReturnType<typeof mockApi>, method: string) =>
     .clone()
     .json();
 
-describe('AdminPackagesPage (UC08)', () => {
+describe('AdminPackagesPage (UC05)', () => {
   it('tắt công tắc Đang bán thì gửi status INACTIVE', async () => {
     const fetchMock = mockApi({
       'GET /packages': list([PACKAGE_GYM]),
@@ -62,7 +62,6 @@ describe('AdminPackagesPage (UC08)', () => {
       durationUnit: 'MONTH',
       totalSessions: 12,
       sessionMinutes: 60,
-      includesClass: false,
       benefits: ['Tập 1 kèm 1'],
     });
     // Form dài, gõ nhiều ô: cho thêm thời gian trên máy chậm

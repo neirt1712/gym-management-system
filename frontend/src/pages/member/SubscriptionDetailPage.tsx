@@ -6,7 +6,7 @@ import { useSubscription } from '../../features/subscriptions/api';
 import { formatDate, formatSessionsLeft } from '../../lib/format';
 import { space } from '../../theme/tokens';
 
-/** UC10 Chi tiết gói của tôi (`/member/subscriptions/:id`): số buổi theo tháng, bảo lưu. Bảo lưu làm tại quầy. */
+/** UC07 Chi tiết gói của tôi (`/member/subscriptions/:id`): thời hạn, số buổi PT theo tháng. */
 export const SubscriptionDetailPage = () => {
   const { id = '' } = useParams();
   const { data: sub, isPending, isError, error, refetch } = useSubscription(id);
@@ -67,25 +67,10 @@ export const SubscriptionDetailPage = () => {
                   <b>{formatSessionsLeft(sub.sessions.remaining, sub.sessions.total)}</b>
                 </Descriptions.Item>
               )}
-              <Descriptions.Item label="Vào lớp học">{sub.includesClass ? 'Có' : 'Không'}</Descriptions.Item>
               <Descriptions.Item label="Đơn">
                 <Link to={`/member/orders/${sub.orderId}`}>Xem đơn và biên lai</Link>
               </Descriptions.Item>
             </Descriptions>
-          </Card>
-          <Card title="Bảo lưu">
-            {sub.freeze ? (
-              <Descriptions column={1} size="small">
-                <Descriptions.Item label="Từ ngày">{formatDate(sub.freeze.frozenFrom)}</Descriptions.Item>
-                <Descriptions.Item label="Đến hết">{formatDate(sub.freeze.frozenUntil)}</Descriptions.Item>
-                <Descriptions.Item label="Số ngày">{sub.freeze.frozenDays}</Descriptions.Item>
-                <Descriptions.Item label="Lý do">{sub.freeze.reason}</Descriptions.Item>
-              </Descriptions>
-            ) : (
-              <Typography.Text type="secondary">
-                Chưa bảo lưu. Mỗi gói bảo lưu tối đa 1 lần, 30 ngày; liên hệ quầy để bảo lưu.
-              </Typography.Text>
-            )}
           </Card>
         </Col>
       </Row>

@@ -8,8 +8,8 @@ import { EditTrainerModal } from '../../features/trainers/components/EditTrainer
 import { space } from '../../theme/tokens';
 
 /**
- * UC22, UC33 Huấn luyện viên (`/admin/trainers`): danh sách PT, mở hồ sơ và khung giờ.
- * Tạo PT, khóa tài khoản PT làm ở màn Tài khoản. Sửa hồ sơ, chuyên môn, ngừng nhận lịch ở đây (UC33).
+ * UC14, UC19 Huấn luyện viên (`/admin/trainers`): danh sách PT, mở hồ sơ công khai.
+ * Tạo PT, khóa tài khoản PT làm ở màn Tài khoản. Sửa hồ sơ, chuyên môn, ngừng nhận lịch ở đây (UC19).
  */
 export const AdminTrainersPage = () => {
   const navigate = useNavigate();

@@ -12,38 +12,21 @@ const MEMBER_REF = {
   memberCode: 'HV000123',
   fullName: 'Nguyễn Văn An',
   phone: '0901234567',
-  avatarUrl: null,
 };
 const APPOINTMENT_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+/** Lịch PT theo CR-001: không còn version, đề xuất; nút theo allowedActions. */
 const APPOINTMENT = {
   id: APPOINTMENT_ID,
   member: MEMBER_REF,
-  trainer: { id: '20000000-0000-4000-8000-000000000003', fullName: 'PT Tăng Cơ', avatarUrl: null },
+  trainer: { id: '20000000-0000-4000-8000-000000000003', fullName: 'PT Tăng Cơ' },
   subscription: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', packageName: 'PT 12 buổi' },
   status: 'PENDING',
-  awaitingRole: 'MEMBER',
-  version: 2,
   startsAt: '2026-11-10T18:00:00+07:00',
   endsAt: '2026-11-10T19:00:00+07:00',
   note: null,
-  openProposal: null,
   completedBy: null,
   completedAt: null,
-  allowedActions: ['ACCEPT', 'REJECT', 'COUNTER'],
-  proposals: [
-    {
-      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-      kind: 'COUNTER',
-      proposedBy: { id: '00000000-0000-4000-8000-000000000003', fullName: 'PT Tăng Cơ' },
-      proposedRole: 'TRAINER',
-      startsAt: '2026-11-10T18:00:00+07:00',
-      endsAt: '2026-11-10T19:00:00+07:00',
-      note: null,
-      status: 'OPEN',
-      rejectReason: null,
-      createdAt: '2026-11-08T09:00:00+07:00',
-    },
-  ],
+  allowedActions: ['ACCEPT', 'REJECT'],
 };
 const ERR = (code: string) => ({ error: { code, message: code, details: null, requestId: 'r1' } });
 const list = (items: unknown[], extra: object = {}) => ({
@@ -56,64 +39,94 @@ const bodyOf = async (fetchMock: ReturnType<typeof mockApi>, urlEnd: string) =>
     .clone()
     .json();
 
-describe('Chi tiết lịch PT (UC24)', () => {
-  it('chỉ hiện nút trong allowedActions; Đồng ý gửi expectedVersion', async () => {
+describe('Chi tiết lịch PT (UC16, UC18)', () => {
+  it('PT chỉ thấy nút trong allowedActions; Đồng ý chốt lịch', async () => {
     const fetchMock = mockApi({
       [`GET /appointments/${APPOINTMENT_ID}`]: { status: 200, body: APPOINTMENT },
       [`POST /appointments/${APPOINTMENT_ID}/accept`]: {
         status: 200,
-        body: { ...APPOINTMENT, status: 'CONFIRMED', version: 3, allowedActions: [] },
+        body: { ...APPOINTMENT, status: 'CONFIRMED', allowedActions: ['CANCEL'] },
       },
     });
-    renderApp(`/member/appointments/${APPOINTMENT_ID}`, 'MEMBER');
+    renderApp(`/trainer/appointments/${APPOINTMENT_ID}`, 'TRAINER');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('button', { name: 'Đồng ý' }));
-    expect(screen.queryByRole('button', { name: 'Xin hủy lịch' })).not.toBeInTheDocument();
-    expect(await screen.findByText('Đã đồng ý')).toBeInTheDocument();
-    expect(await bodyOf(fetchMock, '/accept')).toEqual({ expectedVersion: 2 });
+    expect(await screen.findByText('Đã đồng ý lịch')).toBeInTheDocument();
+    expect(await bodyOf(fetchMock, '/accept')).toEqual({});
+    expect(await screen.findByRole('button', { name: 'Hủy lịch' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đồng ý' })).not.toBeInTheDocument();
   });
 
-  it('gặp STALE_VERSION thì báo và tải lại lịch', async () => {
-    let loads = 0;
-    mockApi({
-      [`GET /appointments/${APPOINTMENT_ID}`]: () => {
-        loads += 1;
-        return { status: 200, body: APPOINTMENT };
-      },
-      [`POST /appointments/${APPOINTMENT_ID}/accept`]: { status: 409, body: ERR('STALE_VERSION') },
-    });
-    renderApp(`/member/appointments/${APPOINTMENT_ID}`, 'MEMBER');
-    const user = userEvent.setup({ delay: null });
-
-    await user.click(await screen.findByRole('button', { name: 'Đồng ý' }));
-    expect(await screen.findByText('Lịch vừa được bên kia cập nhật. Đã tải lại.')).toBeInTheDocument();
-    expect(loads).toBeGreaterThanOrEqual(2);
-  });
-
-  it('từ chối bắt buộc lý do', async () => {
+  it('PT từ chối bắt buộc lý do', async () => {
     const fetchMock = mockApi({
       [`GET /appointments/${APPOINTMENT_ID}`]: { status: 200, body: APPOINTMENT },
       [`POST /appointments/${APPOINTMENT_ID}/reject`]: {
         status: 200,
-        body: { ...APPOINTMENT, status: 'REJECTED' },
+        body: { ...APPOINTMENT, status: 'REJECTED', allowedActions: [] },
       },
     });
-    renderApp(`/member/appointments/${APPOINTMENT_ID}`, 'MEMBER');
+    renderApp(`/trainer/appointments/${APPOINTMENT_ID}`, 'TRAINER');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('button', { name: 'Từ chối' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Từ chối' }));
-    expect(await within(dialog).findByText('Nhập lý do')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Nhập lý do để hội viên biết')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Lý do'), 'Bận việc');
     await user.click(within(dialog).getByRole('button', { name: 'Từ chối' }));
-    expect(await screen.findByText('Đã từ chối')).toBeInTheDocument();
-    expect(await bodyOf(fetchMock, '/reject')).toEqual({ expectedVersion: 2, reason: 'Bận việc' });
+    expect(await screen.findByText('Đã từ chối lịch')).toBeInTheDocument();
+    expect(await bodyOf(fetchMock, '/reject')).toEqual({ reason: 'Bận việc' });
+  });
+
+  it('hội viên hủy lịch, không cần lý do; quá giờ thì báo lỗi', async () => {
+    const fetchMock = mockApi({
+      [`GET /appointments/${APPOINTMENT_ID}`]: {
+        status: 200,
+        body: { ...APPOINTMENT, allowedActions: ['CANCEL'] },
+      },
+      [`POST /appointments/${APPOINTMENT_ID}/cancel`]: {
+        status: 422,
+        body: ERR('CANCELLATION_WINDOW_PASSED'),
+      },
+    });
+    renderApp(`/member/appointments/${APPOINTMENT_ID}`, 'MEMBER');
+    const user = userEvent.setup({ delay: null });
+
+    expect(await screen.findByText('Chờ PT đồng ý')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Hủy lịch' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy lịch' }));
+    expect(
+      await within(dialog).findByText('Buổi tập đã bắt đầu nên không hủy được nữa.'),
+    ).toBeInTheDocument();
+    expect(await bodyOf(fetchMock, '/cancel')).toEqual({});
+  });
+
+  it('PT xác nhận buổi đã qua là vắng mặt', async () => {
+    const fetchMock = mockApi({
+      [`GET /appointments/${APPOINTMENT_ID}`]: {
+        status: 200,
+        body: { ...APPOINTMENT, status: 'CONFIRMED', allowedActions: ['COMPLETE'] },
+      },
+      [`POST /appointments/${APPOINTMENT_ID}/complete`]: {
+        status: 200,
+        body: { ...APPOINTMENT, status: 'NO_SHOW', allowedActions: [] },
+      },
+    });
+    renderApp(`/trainer/appointments/${APPOINTMENT_ID}`, 'TRAINER');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận buổi tập' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByLabelText('Vắng mặt (vẫn trừ 1 buổi)'));
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
+    expect(await screen.findByText('Đã xác nhận buổi tập')).toBeInTheDocument();
+    expect(await bodyOf(fetchMock, '/complete')).toEqual({ result: 'NO_SHOW' });
   });
 });
 
-describe('Check-in (UC16)', () => {
+describe('Check-in (UC10)', () => {
   it('check-in bằng SĐT, gói sắp hết hạn thì cảnh báo', async () => {
     const fetchMock = mockApi({
       'GET /check-ins': list([]),
@@ -123,7 +136,6 @@ describe('Check-in (UC16)', () => {
           id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
           member: MEMBER_REF,
           subscription: { id: 'x', packageName: 'Gym 1 tháng', endsOn: '2026-11-12', daysLeft: 5 },
-          method: 'PHONE',
           checkedInAt: '2026-11-08T18:00:00+07:00',
           checkedOutAt: null,
           checkoutType: null,
@@ -135,23 +147,21 @@ describe('Check-in (UC16)', () => {
     renderApp('/staff/check-in', 'STAFF');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByText('Số điện thoại'));
-    await user.type(screen.getByRole('textbox', { name: 'Số điện thoại' }), '0901234567');
+    await user.type(await screen.findByRole('textbox', { name: 'Số điện thoại hội viên' }), '0901234567');
     await user.click(screen.getByRole('button', { name: 'Check-in' }));
     expect(await screen.findByText(/sắp hết hạn/)).toBeInTheDocument();
     expect(await bodyOf(fetchMock, '/check-ins')).toEqual({ phone: '0901234567' });
   });
 });
 
-describe('Tài khoản (UC34)', () => {
-  it('khóa tài khoản bắt buộc lý do', async () => {
+describe('Tài khoản (UC19)', () => {
+  it('khóa tài khoản, lý do không bắt buộc', async () => {
     const STAFF_USER = {
       id: '00000000-0000-4000-8000-000000000011',
       fullName: 'Lễ Tân Ca Sáng',
       phone: '0900000011',
       email: null,
       dob: null,
-      avatarUrl: null,
       role: 'STAFF',
       status: 'ACTIVE',
       shift: 'Ca sáng',
@@ -167,20 +177,18 @@ describe('Tài khoản (UC34)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Khóa' }, { timeout: 30_000 }));
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Lý do'), 'Nghỉ việc');
     await user.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }));
     expect(await screen.findByText('Đã khóa tài khoản')).toBeInTheDocument();
-    expect(await bodyOf(fetchMock, '/status')).toEqual({ status: 'LOCKED', reason: 'Nghỉ việc' });
+    expect(await bodyOf(fetchMock, '/status')).toEqual({ status: 'LOCKED', reason: null });
   });
 
-  it('Admin không thấy nút khóa, đổi vai trò trên tài khoản của mình (Q25d)', async () => {
+  it('Admin không thấy nút khóa trên tài khoản của mình (Q25d)', async () => {
     const admin = (id: string, fullName: string) => ({
       id,
       fullName,
       phone: '0900000001',
       email: null,
       dob: null,
-      avatarUrl: null,
       role: 'ADMIN',
       status: 'ACTIVE',
       shift: null,
@@ -199,13 +207,12 @@ describe('Tài khoản (UC34)', () => {
     const other = screen.getByText('Admin Khác').closest('tr')!;
     expect(within(mine).getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
     expect(within(mine).queryByRole('button', { name: 'Khóa' })).toBeNull();
-    expect(within(mine).queryByRole('button', { name: 'Đổi vai trò' })).toBeNull();
     expect(within(other).getByRole('button', { name: 'Khóa' })).toBeInTheDocument();
-    expect(within(other).getByRole('button', { name: 'Đổi vai trò' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đổi vai trò' })).toBeNull();
   });
 });
 
-describe('Chuông thông báo (UC42)', () => {
+describe('Chuông thông báo (UC20)', () => {
   it('hiện số chưa đọc trên thanh trên cùng', async () => {
     mockApi({
       'GET /notifications': list([], { unreadCount: 3 }),

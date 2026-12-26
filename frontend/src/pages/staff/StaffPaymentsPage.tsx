@@ -9,14 +9,13 @@ import { formatDateTime, formatVND } from '../../lib/format';
 const PAGE_SIZE = 20;
 
 /**
- * UC13 Xác nhận tiền mặt (`/staff/payments`): thanh toán tiền mặt đang chờ quầy thu.
+ * UC08 Xác nhận tiền mặt (`/staff/payments`): khoản tiền mặt đang chờ quầy thu.
  * BE chỉ trả giao dịch trong ngày cho Staff (quyết định 19); đơn tiền mặt hết hạn cuối ngày.
  */
 export const StaffPaymentsPage = () => {
   const [page, setPage] = useState(1);
   const [collecting, setCollecting] = useState<CashToCollect | null>(null);
   const { data, isPending, isFetching, isError, error, refetch } = usePayments({
-    method: 'CASH',
     status: 'PENDING',
     page,
     pageSize: PAGE_SIZE,
@@ -43,7 +42,7 @@ export const StaffPaymentsPage = () => {
     <div>
       <PageHeader
         title="Xác nhận tiền mặt"
-        description="Đơn chọn trả tiền mặt, chờ quầy thu tiền. Đơn hết hạn vào cuối ngày."
+        description="Đơn hội viên vừa tạo, chờ quầy thu tiền. Đơn hết hạn vào cuối ngày."
       />
       {isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -56,7 +55,7 @@ export const StaffPaymentsPage = () => {
             loading={isPending || isFetching}
             meta={data?.meta}
             onPageChange={setPage}
-            empty={<EmptyState description="Không có thanh toán tiền mặt nào đang chờ" />}
+            empty={<EmptyState description="Không có khoản tiền mặt nào đang chờ" />}
           />
         </Card>
       )}

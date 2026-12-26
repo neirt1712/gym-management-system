@@ -1,6 +1,6 @@
 /**
- * Dữ liệu mẫu cho test, chép từ ví dụ trong docs/api/openapi.yaml (0.2.0) để test và mock Prism trả cùng dữ liệu.
- * Sinh lại bằng tay khi openapi đổi ví dụ.
+ * Dữ liệu mẫu cho test, chép từ ví dụ trong docs/api/openapi.yaml (0.2.0), đã bỏ field của tính năng bị lược
+ * theo CR-001 (lớp học, QR, ảnh đại diện, VNPay, bảo lưu). Sinh lại bằng tay khi openapi đổi ví dụ.
  */
 export const PACKAGE_GYM = {
   id: '77777777-7777-4777-8777-777777777777',
@@ -12,7 +12,6 @@ export const PACKAGE_GYM = {
   durationUnit: 'MONTH',
   totalSessions: null,
   sessionMinutes: null,
-  includesClass: false,
   benefits: ['Tập không giới hạn', 'Tủ đồ miễn phí'],
   status: 'ACTIVE',
 } as const;
@@ -27,7 +26,6 @@ export const QUOTE = {
   durationUnit: 'MONTH',
   totalSessions: null,
   sessionMinutes: null,
-  includesClass: false,
   startsOn: '2026-10-10',
   endsOn: '2026-11-09',
   renewalOf: null,
@@ -40,7 +38,6 @@ export const ORDER_PENDING = {
     memberCode: 'HV000123',
     fullName: 'Nguyễn Văn An',
     phone: '0901234567',
-    avatarUrl: null,
   },
   package: {
     id: '77777777-7777-4777-8777-777777777777',
@@ -54,7 +51,6 @@ export const ORDER_PENDING = {
     durationUnit: 'MONTH',
     totalSessions: null,
     sessionMinutes: null,
-    includesClass: false,
   },
   startsOn: '2026-10-10',
   endsOn: '2026-11-09',
@@ -80,7 +76,6 @@ export const ORDER_PAID = {
     memberCode: 'HV000123',
     fullName: 'Nguyễn Văn An',
     phone: '0901234567',
-    avatarUrl: null,
   },
   package: {
     id: '77777777-7777-4777-8777-777777777777',
@@ -94,7 +89,6 @@ export const ORDER_PAID = {
     durationUnit: 'MONTH',
     totalSessions: null,
     sessionMinutes: null,
-    includesClass: false,
   },
   startsOn: '2026-10-10',
   endsOn: '2026-11-09',
@@ -112,7 +106,6 @@ export const ORDER_PAID = {
   payments: [
     {
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      method: 'CASH',
       amount: 500000,
       status: 'SUCCESS',
       paidAt: '2026-10-08T09:45:00+07:00',
@@ -129,33 +122,11 @@ export const ORDER_PAID = {
     startsOn: '2026-10-10',
     endsOn: '2026-11-09',
     amount: 500000,
-    method: 'CASH',
     collectedBy: {
       id: '22222222-2222-4222-8222-222222222222',
       fullName: 'Hoàng Thu Quầy',
     },
   },
-} as const;
-
-export const PAYMENT_VNPAY_PENDING = {
-  id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab',
-  orderId: '99999999-9999-4999-8999-999999999999',
-  member: {
-    id: '55555555-5555-4555-8555-555555555555',
-    memberCode: 'HV000123',
-    fullName: 'Nguyễn Văn An',
-    phone: '0901234567',
-    avatarUrl: null,
-  },
-  method: 'VNPAY',
-  amount: 500000,
-  status: 'PENDING',
-  merchantRef: 'GYM20261008093100A1B2',
-  gatewayTxnId: null,
-  checkoutUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=GYM20261008093100A1B2',
-  confirmedBy: null,
-  paidAt: null,
-  createdAt: '2026-10-08T09:31:00+07:00',
 } as const;
 
 export const PAYMENT_CASH_PENDING = {
@@ -166,14 +137,9 @@ export const PAYMENT_CASH_PENDING = {
     memberCode: 'HV000123',
     fullName: 'Nguyễn Văn An',
     phone: '0901234567',
-    avatarUrl: null,
   },
-  method: 'CASH',
   amount: 500000,
   status: 'PENDING',
-  merchantRef: 'GYM20261008093100C3D4',
-  gatewayTxnId: null,
-  checkoutUrl: null,
   confirmedBy: null,
   paidAt: null,
   createdAt: '2026-10-08T09:31:00+07:00',
@@ -188,7 +154,6 @@ export const SUBSCRIPTION_PT_LIST = {
         memberCode: 'HV000123',
         fullName: 'Nguyễn Văn An',
         phone: '0901234567',
-        avatarUrl: null,
       },
       package: {
         id: '88888888-8888-4888-8888-888888888888',
@@ -202,7 +167,6 @@ export const SUBSCRIPTION_PT_LIST = {
       endsOn: '2026-11-30',
       daysLeft: 44,
       status: 'ACTIVE',
-      includesClass: true,
       sessionMinutes: 60,
       sessions: {
         total: 12,
@@ -211,7 +175,6 @@ export const SUBSCRIPTION_PT_LIST = {
         remaining: 9,
         bookable: 7,
       },
-      freeze: null,
     },
   ],
   meta: {

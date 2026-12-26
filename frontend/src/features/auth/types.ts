@@ -12,7 +12,6 @@ export type SessionUser = {
   phone: string;
   /** Không bắt buộc (Q15). */
   email: string | null;
-  avatarUrl: string | null;
 };
 
 /** Đăng nhập chỉ bằng số điện thoại (Q12), khớp `LoginRequest` trong openapi. */
@@ -30,7 +29,7 @@ export type RegisterInput = {
   password: string;
 };
 
-/** UC06 Đổi mật khẩu, khớp `ChangePasswordRequest`. */
+/** UC03 Đổi mật khẩu, khớp `ChangePasswordRequest`. */
 export type ChangePasswordInput = {
   currentPassword: string;
   newPassword: string;

@@ -7,7 +7,6 @@ import { useOrders, usePayments, type Order, type Payment } from '../../features
 import { formatDate, formatDateTime, formatVND } from '../../lib/format';
 
 const PAGE_SIZE = 10;
-const METHOD_LABEL = { VNPAY: 'VNPay', CASH: 'Tiền mặt' } as const;
 
 const EmptyOrders = () => {
   const navigate = useNavigate();
@@ -57,7 +56,6 @@ const PaymentsTab = () => {
       pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.meta.total, onChange: setPage }}
       columns={[
         { title: 'Mã giao dịch', dataIndex: 'merchantRef' },
-        { title: 'Phương thức', render: (_, p) => METHOD_LABEL[p.method] },
         { title: 'Số tiền', align: 'right', render: (_, p) => formatVND(p.amount) },
         { title: 'Trạng thái', render: (_, p) => <StatusTag kind="payment" value={p.status} /> },
         { title: 'Thời gian', render: (_, p) => formatDateTime(p.paidAt ?? p.createdAt) },
@@ -67,7 +65,7 @@ const PaymentsTab = () => {
   );
 };
 
-/** UC14 Đơn và thanh toán của tôi (`/member/orders`). */
+/** UC09 Đơn và thanh toán của tôi (`/member/orders`). */
 export const OrdersPage = () => (
   <div>
     <Typography.Title level={2} style={{ marginTop: 0 }}>
