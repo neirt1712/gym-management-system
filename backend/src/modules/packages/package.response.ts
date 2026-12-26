@@ -11,7 +11,6 @@ export type PackageResponse = {
   durationUnit: DurationUnit;
   totalSessions: number | null;
   sessionMinutes: number | null;
-  includesClass: boolean;
   benefits: string[];
   status: PackageStatus;
 };
@@ -26,7 +25,6 @@ export const toPackageResponse = (pkg: Package): PackageResponse => ({
   durationUnit: pkg.durationUnit,
   totalSessions: pkg.totalSessions,
   sessionMinutes: pkg.sessionMinutes,
-  includesClass: pkg.includesClass,
   benefits: pkg.benefits,
   status: pkg.status,
 });

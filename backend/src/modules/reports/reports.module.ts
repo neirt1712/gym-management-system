@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
-import { ReportsExportService } from './reports-export.service';
 import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 
 /**
- * Báo cáo (4 endpoint): tổng quan, doanh thu, gói sắp hết hạn, xuất Excel.
- * UC: UC39–UC41 · Người làm: Triển. Chi tiết: docs/api/openapi.yaml.
+ * Báo cáo (2 endpoint): tổng quan, doanh thu.
+ * UC20 · Người làm: Triển.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [ReportsController],
-  providers: [ReportsService, ReportsExportService],
+  providers: [ReportsService],
 })
 export class ReportsModule {}

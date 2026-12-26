@@ -13,7 +13,7 @@ type NewUser = {
   experienceYears?: string;
 };
 
-/** UC32 Tạo tài khoản Staff hoặc PT. */
+/** UC19 Tạo tài khoản Staff hoặc PT. */
 export const CreateUserModal = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const { message } = App.useApp();
   const [form] = Form.useForm<NewUser>();

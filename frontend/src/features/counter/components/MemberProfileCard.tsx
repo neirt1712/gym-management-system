@@ -1,12 +1,11 @@
 import { Button, Card, Descriptions, Tag } from 'antd';
 import type { MemberDetail } from '../../members/api';
 import { formatDate, formatDateTime } from '../../../lib/format';
-import { space } from '../../../theme/tokens';
 
-type Props = { member: MemberDetail; onEdit: () => void; onReset: () => void };
+type Props = { member: MemberDetail; onEdit: () => void };
 
-/** Thẻ hồ sơ hội viên tại quầy: thông tin, đang trong phòng; nút sửa (UC20) và đặt lại mật khẩu/kích hoạt (Q15). */
-export const MemberProfileCard = ({ member: m, onEdit, onReset }: Props) => (
+/** Thẻ hồ sơ hội viên tại quầy: thông tin, đang trong phòng; nút sửa (UC13). */
+export const MemberProfileCard = ({ member: m, onEdit }: Props) => (
   <Card title="Hồ sơ" extra={<Button onClick={onEdit}>Sửa hồ sơ</Button>}>
     <Descriptions column={1} size="small">
       <Descriptions.Item label="Họ tên">{m.fullName}</Descriptions.Item>
@@ -22,8 +21,5 @@ export const MemberProfileCard = ({ member: m, onEdit, onReset }: Props) => (
         )}
       </Descriptions.Item>
     </Descriptions>
-    <Button block style={{ marginTop: space.md }} onClick={onReset}>
-      {m.accountActivated ? 'Đặt lại mật khẩu' : 'Kích hoạt tài khoản'}
-    </Button>
   </Card>
 );

@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { DESK_PROFILE_PHONE } from '../../features/auth/fakeAuthApi';
 import { renderApp } from '../../test/renderApp';
 
 const fill = async (phone: string, password = 'matkhau123', confirm = password) => {
@@ -29,15 +28,5 @@ describe('RegisterPage', () => {
     renderApp('/register');
     await fill('0912345678', 'matkhau123', 'matkhau999');
     expect(await screen.findByText('Hai mật khẩu chưa khớp.')).toBeInTheDocument();
-  });
-
-  it('SĐT đã có hồ sơ tại quầy thì hướng dẫn kích hoạt, không báo trùng', async () => {
-    renderApp('/register');
-    await fill(DESK_PROFILE_PHONE);
-    expect(await screen.findByText(/Số điện thoại này đã có hồ sơ tại quầy/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kích hoạt qua email' })).toHaveAttribute(
-      'href',
-      '/forgot-password',
-    );
   });
 });

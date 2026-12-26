@@ -98,7 +98,7 @@ export const LoginPage = () => {
         </Form>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: space.md }}>
-          <Link to="/forgot-password">Quên mật khẩu</Link>
+          <Typography.Text type="secondary">Quên mật khẩu? Liên hệ quầy.</Typography.Text>
           <Link to="/register">Tạo tài khoản</Link>
         </div>
 

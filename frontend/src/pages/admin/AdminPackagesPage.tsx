@@ -13,7 +13,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
 const PAGE_SIZE = 20;
 
-/** UC08 Quản trị gói (`/admin/packages`): thêm, sửa giá và quyền lợi, bật hoặc tắt bán. */
+/** UC05 Quản trị gói (`/admin/packages`): thêm, sửa giá và quyền lợi, bật hoặc tắt bán. */
 export const AdminPackagesPage = () => {
   const { message } = App.useApp();
   const [q, setQ] = useState('');
@@ -58,7 +58,6 @@ export const AdminPackagesPage = () => {
       title: 'Buổi PT',
       render: (_, p) => (p.totalSessions === null ? '—' : `${p.totalSessions} × ${p.sessionMinutes} phút`),
     },
-    { title: 'Vào lớp', render: (_, p) => (p.includesClass ? 'Có' : 'Không') },
     {
       title: 'Đang bán',
       render: (_, p) => (

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useUpdateUser, type User } from '../api';
 import { EditPersonModal } from './EditPersonModal';
 
-/** UC33 Admin sửa thông tin tài khoản; ca làm chỉ hiện với Staff. Vai trò, trạng thái đổi ở nút riêng. */
+/** UC19 Admin sửa thông tin tài khoản; ca làm chỉ hiện với Staff. Vai trò, trạng thái đổi ở nút riêng. */
 export const EditUserModal = ({ user, onClose }: { user: User | null; onClose: () => void }) => {
   const { message } = App.useApp();
   const update = useUpdateUser();

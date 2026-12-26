@@ -1,16 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/http/request-context';
-import {
-  CreateUserDto,
-  ListUsersQueryDto,
-  UpdateUserDto,
-  UpdateUserRoleDto,
-  UpdateUserStatusDto,
-} from './dto/user.dto';
+import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UpdateUserStatusDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 
-/** Tài khoản: UC31 (xem, tìm), UC32 (tạo Staff/PT), UC33 (sửa), UC34 (khóa/mở), UC35 (đổi vai trò). */
+/** Tài khoản: UC19 (xem, tìm, tạo Staff/PT, sửa, khóa/mở). */
 @Controller('users')
 @Roles('ADMIN')
 export class UsersController {
@@ -39,10 +33,5 @@ export class UsersController {
   @Patch(':id/status')
   updateStatus(@Param('id') id: string, @Body() dto: UpdateUserStatusDto, @CurrentUser() user: AuthUser) {
     return this.users.updateStatus(id, dto, user);
-  }
-
-  @Patch(':id/role')
-  updateRole(@Param('id') id: string, @Body() dto: UpdateUserRoleDto, @CurrentUser() user: AuthUser) {
-    return this.users.updateRole(id, dto, user);
   }
 }

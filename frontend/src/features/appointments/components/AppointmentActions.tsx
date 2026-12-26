@@ -1,102 +1,73 @@
-import { App, Button, DatePicker, Form, Input, Modal, Radio, Space } from 'antd';
-import type { Dayjs } from 'dayjs';
+import { App, Button, Form, Input, Modal, Radio, Space } from 'antd';
 import { useState } from 'react';
 import { ApiErrorAlert } from '../../../app/feedback/ApiErrorAlert';
-import { getErrorCode } from '../../../lib/errors';
-import { TZ } from '../../../lib/format';
 import { space } from '../../../theme/tokens';
 import {
   useAcceptAppointment,
+  useCancelAppointment,
   useCompleteAppointment,
-  useProposeAppointment,
   useRejectAppointment,
-  type AppointmentDetail,
+  type Appointment,
 } from '../api';
 
-type Dialog = 'COUNTER' | 'RESCHEDULE' | 'CANCEL' | 'REJECT' | 'COMPLETE' | null;
+type Dialog = 'REJECT' | 'CANCEL' | 'COMPLETE' | null;
+type Values = { reason?: string; note?: string; result?: 'COMPLETED' | 'NO_SHOW' };
 
 const TITLE: Record<Exclude<Dialog, null>, string> = {
-  COUNTER: 'Đề xuất giờ khác',
-  RESCHEDULE: 'Xin đổi lịch',
-  CANCEL: 'Xin hủy lịch này?',
-  REJECT: 'Từ chối đề xuất này?',
+  REJECT: 'Từ chối lịch này?',
+  CANCEL: 'Hủy lịch này?',
   COMPLETE: 'Xác nhận buổi tập',
 };
+const OK_TEXT: Record<Exclude<Dialog, null>, string> = {
+  REJECT: 'Từ chối',
+  CANCEL: 'Hủy lịch',
+  COMPLETE: 'Xác nhận',
+};
 
-type Props = { appointment: AppointmentDetail; onReload: () => void };
+type Props = { appointment: Appointment };
 
 /**
- * UC24–UC27 Nút theo `allowedActions`, mọi hành động gửi `expectedVersion` (domain.md).
- * Gặp STALE_VERSION: báo người dùng và tải lại lịch. Khóa nút khi đang gửi.
+ * UC16, UC18 Nút theo `allowedActions` do BE tính cho người đang xem:
+ * PT đồng ý hoặc từ chối lịch chờ; hội viên hoặc PT hủy trước giờ bắt đầu; PT, Admin xác nhận buổi đã qua.
+ * Khóa nút khi đang gửi.
  */
-export const AppointmentActions = ({ appointment: a, onReload }: Props) => {
+export const AppointmentActions = ({ appointment: a }: Props) => {
   const { message } = App.useApp();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [form] = Form.useForm<{
-    startsAt?: Dayjs;
-    note?: string;
-    reason?: string;
-    result?: 'COMPLETED' | 'NO_SHOW';
-  }>();
+  const [form] = Form.useForm<Values>();
   const accept = useAcceptAppointment();
   const reject = useRejectAppointment();
-  const propose = useProposeAppointment();
+  const cancel = useCancelAppointment();
   const complete = useCompleteAppointment();
-  const busy = accept.isPending || reject.isPending || propose.isPending || complete.isPending;
-  const error = accept.error ?? reject.error ?? propose.error ?? complete.error;
-  const can = (action: string) => a.allowedActions.includes(action as never);
+  const busy = accept.isPending || reject.isPending || cancel.isPending || complete.isPending;
+  const dialogError = reject.error ?? cancel.error ?? complete.error;
+  const can = (action: Appointment['allowedActions'][number]) => a.allowedActions.includes(action);
 
-  const handleError = (e: unknown) => {
-    if (getErrorCode(e) === 'STALE_VERSION') {
-      void message.warning('Lịch vừa được bên kia cập nhật. Đã tải lại.');
-      setDialog(null);
-      onReload();
-    }
-  };
-  const done = (text: string) => {
-    void message.success(text);
-    setDialog(null);
-    form.resetFields();
-  };
-  const open = (d: Dialog) => {
-    accept.reset();
+  const open = (d: Exclude<Dialog, null>) => {
     reject.reset();
-    propose.reset();
+    cancel.reset();
     complete.reset();
     form.resetFields();
     setDialog(d);
   };
+  const done = (text: string) => {
+    void message.success(text);
+    setDialog(null);
+  };
 
-  const submit = (v: {
-    startsAt?: Dayjs;
-    note?: string;
-    reason?: string;
-    result?: 'COMPLETED' | 'NO_SHOW';
-  }) => {
-    const expectedVersion = a.version;
+  const submit = (v: Values) => {
     const note = v.note?.trim() || null;
     if (dialog === 'REJECT') {
       reject.mutate(
-        { id: a.id, expectedVersion, reason: (v.reason ?? '').trim() },
-        { onSuccess: () => done('Đã từ chối'), onError: handleError },
+        { id: a.id, reason: (v.reason ?? '').trim() },
+        { onSuccess: () => done('Đã từ chối lịch') },
       );
+    } else if (dialog === 'CANCEL') {
+      cancel.mutate({ id: a.id, reason: v.reason?.trim() || null }, { onSuccess: () => done('Đã hủy lịch') });
     } else if (dialog === 'COMPLETE') {
       complete.mutate(
-        { id: a.id, body: { result: v.result ?? 'COMPLETED', note, expectedVersion } },
-        { onSuccess: () => done('Đã xác nhận buổi tập'), onError: handleError },
-      );
-    } else if (dialog) {
-      propose.mutate(
-        {
-          id: a.id,
-          body: {
-            kind: dialog,
-            expectedVersion,
-            note,
-            ...(dialog !== 'CANCEL' && v.startsAt ? { startsAt: v.startsAt.tz(TZ, true).format() } : {}),
-          },
-        },
-        { onSuccess: () => done('Đã gửi đề xuất'), onError: handleError },
+        { id: a.id, result: v.result ?? 'COMPLETED', note },
+        { onSuccess: () => done('Đã xác nhận buổi tập') },
       );
     }
   };
@@ -111,19 +82,9 @@ export const AppointmentActions = ({ appointment: a, onReload }: Props) => {
             type="primary"
             loading={accept.isPending}
             disabled={busy}
-            onClick={() =>
-              accept.mutate(
-                { id: a.id, expectedVersion: a.version },
-                { onSuccess: () => void message.success('Đã đồng ý'), onError: handleError },
-              )
-            }
+            onClick={() => accept.mutate(a.id, { onSuccess: () => void message.success('Đã đồng ý lịch') })}
           >
             Đồng ý
-          </Button>
-        )}
-        {can('COUNTER') && (
-          <Button disabled={busy} onClick={() => open('COUNTER')}>
-            Đề xuất giờ khác
           </Button>
         )}
         {can('REJECT') && (
@@ -131,23 +92,18 @@ export const AppointmentActions = ({ appointment: a, onReload }: Props) => {
             Từ chối
           </Button>
         )}
-        {can('RESCHEDULE') && (
-          <Button disabled={busy} onClick={() => open('RESCHEDULE')}>
-            Xin đổi lịch
-          </Button>
-        )}
-        {can('CANCEL') && (
-          <Button danger disabled={busy} onClick={() => open('CANCEL')}>
-            Xin hủy lịch
-          </Button>
-        )}
         {can('COMPLETE') && (
           <Button type="primary" disabled={busy} onClick={() => open('COMPLETE')}>
             Xác nhận buổi tập
           </Button>
         )}
+        {can('CANCEL') && (
+          <Button danger disabled={busy} onClick={() => open('CANCEL')}>
+            Hủy lịch
+          </Button>
+        )}
       </Space>
-      {!dialog && accept.isError && getErrorCode(accept.error) !== 'STALE_VERSION' && (
+      {accept.isError && (
         <div style={{ marginTop: space.md }}>
           <ApiErrorAlert error={accept.error} />
         </div>
@@ -156,15 +112,7 @@ export const AppointmentActions = ({ appointment: a, onReload }: Props) => {
       <Modal
         open={!!dialog}
         title={dialog ? TITLE[dialog] : ''}
-        okText={
-          dialog === 'REJECT'
-            ? 'Từ chối'
-            : dialog === 'CANCEL'
-              ? 'Gửi yêu cầu hủy'
-              : dialog === 'COMPLETE'
-                ? 'Xác nhận'
-                : 'Gửi đề xuất'
-        }
+        okText={dialog ? OK_TEXT[dialog] : ''}
         okButtonProps={{
           danger: dialog === 'REJECT' || dialog === 'CANCEL',
           loading: busy,
@@ -175,42 +123,34 @@ export const AppointmentActions = ({ appointment: a, onReload }: Props) => {
         onCancel={() => setDialog(null)}
         destroyOnClose
       >
-        {error && getErrorCode(error) !== 'STALE_VERSION' && <ApiErrorAlert error={error} />}
+        {dialogError && <ApiErrorAlert error={dialogError} />}
         <Form id="appointment-action" form={form} layout="vertical" onFinish={submit} requiredMark={false}>
-          {(dialog === 'COUNTER' || dialog === 'RESCHEDULE') && (
-            <Form.Item
-              name="startsAt"
-              label="Giờ bắt đầu mới"
-              rules={[{ required: true, message: 'Chọn giờ' }]}
-            >
-              <DatePicker
-                showTime={{ format: 'HH:mm', minuteStep: 15 }}
-                format="HH:mm DD/MM/YYYY"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-          )}
           {dialog === 'REJECT' && (
             <Form.Item
               name="reason"
               label="Lý do"
-              rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }]}
+              rules={[{ required: true, whitespace: true, message: 'Nhập lý do để hội viên biết' }]}
             >
               <Input.TextArea maxLength={500} autoSize={{ minRows: 2 }} />
             </Form.Item>
           )}
-          {dialog === 'COMPLETE' && (
-            <Form.Item name="result" label="Kết quả" initialValue="COMPLETED">
-              <Radio.Group>
-                <Radio value="COMPLETED">Đã tập</Radio>
-                <Radio value="NO_SHOW">Vắng mặt (vẫn trừ 1 buổi)</Radio>
-              </Radio.Group>
-            </Form.Item>
-          )}
-          {dialog !== 'REJECT' && (
-            <Form.Item name="note" label="Ghi chú">
+          {dialog === 'CANCEL' && (
+            <Form.Item name="reason" label="Lý do (không bắt buộc)">
               <Input.TextArea maxLength={500} autoSize={{ minRows: 2 }} />
             </Form.Item>
+          )}
+          {dialog === 'COMPLETE' && (
+            <>
+              <Form.Item name="result" label="Kết quả" initialValue="COMPLETED">
+                <Radio.Group>
+                  <Radio value="COMPLETED">Đã tập</Radio>
+                  <Radio value="NO_SHOW">Vắng mặt (vẫn trừ 1 buổi)</Radio>
+                </Radio.Group>
+              </Form.Item>
+              <Form.Item name="note" label="Ghi chú">
+                <Input.TextArea maxLength={500} autoSize={{ minRows: 2 }} />
+              </Form.Item>
+            </>
           )}
         </Form>
       </Modal>

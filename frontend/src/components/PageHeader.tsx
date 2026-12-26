@@ -11,7 +11,7 @@ type Props = {
   extra?: ReactNode;
 };
 
-/** Chiều cao thanh nút dính đáy trên điện thoại, chừa chỗ để nội dung cuối trang không bị che. */
+/** Chiều cao thanh nút dính đáy trên điện thoại. AppLayout chừa sẵn khoảng này ở cuối trang để nội dung không bị che. */
 const BAR_HEIGHT = 64;
 
 /**
@@ -48,7 +48,6 @@ export const PageHeader = ({ title, description, extra }: Props) => {
       {extra && !mobile && <Space wrap>{extra}</Space>}
       {extra && mobile && (
         <>
-          <div aria-hidden style={{ height: BAR_HEIGHT, width: '100%', order: 99 }} />
           <div
             style={{
               position: 'fixed',

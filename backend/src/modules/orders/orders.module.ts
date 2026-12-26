@@ -3,8 +3,9 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 
 /**
- * Đơn hàng (5 endpoint): quote, tạo, xem, hủy.
- * UC: UC09, UC14 · Người làm: Triển. Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
+ * Đơn hàng (5 endpoint): báo giá, tạo đơn (kèm khoản thanh toán chờ), xem, hủy.
+ * UC06, UC09 · Người làm: Triển.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [OrdersController],

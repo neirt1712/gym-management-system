@@ -3,8 +3,9 @@ import { AppointmentsController } from './appointments.controller';
 import { AppointmentsService } from './appointments.service';
 
 /**
- * Lịch PT (7 endpoint): đề xuất, đồng ý, từ chối, xác nhận buổi.
- * UC: UC23–UC27 · Người làm: Triển. Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
+ * Lịch PT (7 endpoint): hội viên đặt lịch, PT đồng ý hoặc từ chối, hủy, xác nhận buổi tập.
+ * UC15–UC18 · Người làm: Triển.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [AppointmentsController],

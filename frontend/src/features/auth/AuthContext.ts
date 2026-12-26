@@ -12,7 +12,7 @@ export type AuthContextValue = {
   register: (input: RegisterInput) => Promise<SessionUser>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;
   /** Sau khi sửa hồ sơ (PATCH /me): cập nhật tên, ảnh trên thanh trên mà không phải đăng nhập lại. */
-  updateUser: (patch: Partial<Pick<SessionUser, 'fullName' | 'email' | 'avatarUrl'>>) => void;
+  updateUser: (patch: Partial<Pick<SessionUser, 'fullName' | 'email'>>) => void;
   logout: () => Promise<void>;
 };
 

@@ -17,7 +17,6 @@ export const toUserResponse = (user: User & { trainer: Trainer | null }) => ({
   phone: user.phone,
   email: user.email,
   dob: user.dob ? toDateOnly(user.dob) : null,
-  avatarUrl: user.avatarUrl,
   role: user.role,
   status: user.status,
   shift: user.shift,

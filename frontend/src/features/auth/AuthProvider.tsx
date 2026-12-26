@@ -71,7 +71,7 @@ export const AuthProvider = ({ api, children }: Props) => {
     [api, applySession],
   );
 
-  const updateUser = useCallback((patch: Partial<Pick<SessionUser, 'fullName' | 'email' | 'avatarUrl'>>) => {
+  const updateUser = useCallback((patch: Partial<Pick<SessionUser, 'fullName' | 'email'>>) => {
     setUser((current) => (current ? { ...current, ...patch } : current));
   }, []);
 

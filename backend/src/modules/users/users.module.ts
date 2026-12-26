@@ -3,8 +3,9 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 /**
- * Tài khoản (6 endpoint). UC: UC31–UC35 · Người làm: Hồng Anh, chuyển Triển 08/11.
- * Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
+ * Tài khoản nhân viên (5 endpoint): xem, tạo, sửa, khóa hoặc mở khóa.
+ * UC19 · Người làm: Hồng Anh, Triển.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [UsersController],

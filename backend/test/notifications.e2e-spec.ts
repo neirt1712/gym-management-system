@@ -48,7 +48,7 @@ describe('Thông báo (e2e)', () => {
     jwt = moduleRef.get(JwtService);
     prisma = moduleRef.get(PrismaService);
 
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.an, phone: '0901234567', fullName: 'Nguyễn Văn An', role: 'MEMBER' },
@@ -99,7 +99,7 @@ describe('Thông báo (e2e)', () => {
     await app.close();
   });
 
-  describe('UC42 GET /notifications', () => {
+  describe('UC20 GET /notifications', () => {
     it('chỉ thấy của mình, mới nhất trước, meta có unreadCount', async () => {
       const res = await http().get('/api/v1/notifications').set('Authorization', an()).expect(200);
       expect(res.body.data.map((n: { id: string }) => n.id)).toEqual([ID.n3, ID.n2, ID.n1]);
@@ -136,7 +136,7 @@ describe('Thông báo (e2e)', () => {
     });
   });
 
-  describe('UC42 PATCH /notifications/{id}/read', () => {
+  describe('UC20 PATCH /notifications/{id}/read', () => {
     it('đánh dấu đã đọc; gửi lặp vẫn 200', async () => {
       const res = await http()
         .patch(`/api/v1/notifications/${ID.n2}/read`)

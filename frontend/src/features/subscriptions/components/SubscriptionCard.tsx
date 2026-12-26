@@ -6,7 +6,7 @@ import type { Subscription } from '../api';
 import { notStartedYet } from '../period';
 import { SubscriptionStatusTag } from './SubscriptionStatusTag';
 
-/** UC10 Một gói của tôi: thời hạn, số ngày còn lại (BE tính), số buổi PT (BE tính, không lưu cột). */
+/** UC07 Một gói của tôi: thời hạn, số ngày còn lại (BE tính), số buổi PT (BE tính, không lưu cột). */
 export const SubscriptionCard = ({ sub }: { sub: Subscription }) => (
   <Card
     title={sub.packageName}
@@ -24,11 +24,6 @@ export const SubscriptionCard = ({ sub }: { sub: Subscription }) => (
           <Typography.Text type="secondary"> · còn {sub.daysLeft} ngày</Typography.Text>
         )}
       </Typography.Text>
-      {sub.freeze && (
-        <Typography.Text type="secondary">
-          Bảo lưu {sub.freeze.frozenDays} ngày, tới hết {formatDate(sub.freeze.frozenUntil)}
-        </Typography.Text>
-      )}
       {sub.sessions && (
         <div>
           <Typography.Text>

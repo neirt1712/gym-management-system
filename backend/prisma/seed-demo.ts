@@ -3,14 +3,12 @@
  * Chạy: `npm run seed:demo`. Idempotent: id, mã đơn, biên lai, dedup_key cố định nên chạy lại không sinh trùng.
  *
  * Tạo cho buổi demo:
- * - Hội viên 0910000001: gói Gym + gói PT 12 buổi đang hiệu lực (đơn PAID tiền mặt), 3 lịch PT với PT 0900000021
- *   (1 đã tập, 1 đã chốt sắp tới, 1 đang chờ PT trả lời), 1 lượt check-in đã ra, thông báo.
+ * - Hội viên 0910000001: gói Gym + gói PT 12 buổi đang hiệu lực (đơn PAID tiền mặt), 4 lịch PT với PT 0900000021
+ *   (1 đã tập, 1 hôm qua đã chốt chờ PT xác nhận buổi, 1 đã chốt sắp tới, 1 đang chờ PT trả lời), 1 lượt check-in đã ra, thông báo.
  * - Hội viên 0910000002: gói Gym đang hiệu lực, đang trong phòng (lượt chưa check-out).
  * - Hội viên 0910000003: gói Gym còn 5 ngày (để thấy cảnh báo sắp hết hạn khi check-in).
- * - PT 0900000021: khung giờ rảnh 18:00–21:00 các ngày trong tuần, 4 tuần tới; kế hoạch tập + 2 ghi chú cho 0910000001.
- * - Hội viên 0910000004: gói Gym 12 tháng kèm lớp, đã đăng ký 2 lớp (lớp "Yoga phục hồi" 1 chỗ đã đầy).
- * - Hội viên 0910000005: gói Gym 3 tháng đang bảo lưu 10 ngày.
- * - PT 0900000023 (Yoga): 3 lớp sắp tới và 1 lớp đã hủy.
+ * - Hội viên 0910000004: gói Gym 12 tháng đang hiệu lực.
+ * - Hội viên 0910000005: chưa có gói (khách hàng), dùng để thử mua gói tại quầy.
  */
 import { PrismaClient, type Package } from '@prisma/client';
 
@@ -66,7 +64,6 @@ async function paidSubscription(opts: {
       durationUnitSnapshot: pkg.durationUnit,
       totalSessionsSnapshot: pkg.totalSessions,
       sessionMinutesSnapshot: pkg.sessionMinutes,
-      includesClassSnapshot: pkg.includesClass,
       startsOn: dateOnly(startsOn),
       total: pkg.price,
       status: 'PAID',
@@ -76,19 +73,13 @@ async function paidSubscription(opts: {
       createdBy: staffId,
     },
   });
-  await prisma.payment.upsert({
-    where: { merchantRef: `GYMDEMO${String(n).padStart(4, '0')}` },
-    update: {},
-    create: {
-      orderId: order.id,
-      method: 'CASH',
-      amount: pkg.price,
-      status: 'SUCCESS',
-      merchantRef: `GYMDEMO${String(n).padStart(4, '0')}`,
-      confirmedBy: staffId,
-      paidAt,
-    },
-  });
+  // Mỗi đơn đã trả có đúng một payment SUCCESS (unique trong DB), nên chỉ tạo khi đơn chưa có
+  const paid = await prisma.payment.findFirst({ where: { orderId: order.id, status: 'SUCCESS' } });
+  if (!paid) {
+    await prisma.payment.create({
+      data: { orderId: order.id, amount: pkg.price, status: 'SUCCESS', confirmedBy: staffId, paidAt },
+    });
+  }
   return prisma.subscription.upsert({
     where: { orderId: order.id },
     update: { endsOn: dateOnly(endsOn), status: 'ACTIVE' },
@@ -99,7 +90,6 @@ async function paidSubscription(opts: {
       packageName: pkg.name,
       totalSessions: pkg.totalSessions,
       sessionMinutes: pkg.sessionMinutes,
-      includesClass: pkg.includesClass,
       startsOn: dateOnly(startsOn),
       endsOn: dateOnly(endsOn),
     },
@@ -156,9 +146,11 @@ async function main() {
 
   // ---------- Lịch PT của hội viên An với PT ----------
   const appointments = [
-    { n: 1, day: addDays(today, -3), status: 'COMPLETED' as const, awaiting: null },
-    { n: 2, day: addDays(today, 2), status: 'CONFIRMED' as const, awaiting: null },
-    { n: 3, day: addDays(today, 4), status: 'PENDING' as const, awaiting: 'TRAINER' as const },
+    { n: 1, day: addDays(today, -3), status: 'COMPLETED' as const },
+    // Buổi hôm qua đã chốt nhưng PT chưa xác nhận: dùng để demo UC18 (xác nhận đã tập / vắng mặt)
+    { n: 4, day: addDays(today, -1), status: 'CONFIRMED' as const },
+    { n: 2, day: addDays(today, 2), status: 'CONFIRMED' as const },
+    { n: 3, day: addDays(today, 4), status: 'PENDING' as const },
   ];
   for (const a of appointments) {
     const startsAt = at(a.day, 18);
@@ -172,39 +164,13 @@ async function main() {
         memberId: an.member.id,
         trainerId: trainer.id,
         status: a.status,
-        awaitingRole: a.awaiting,
-        version: a.status === 'PENDING' ? 1 : 2,
         startsAt,
         endsAt,
         completedBy: a.status === 'COMPLETED' ? trainerUser.id : null,
         completedAt: a.status === 'COMPLETED' ? endsAt : null,
       },
     });
-    await prisma.appointmentProposal.upsert({
-      where: { id: demoId(300 + a.n) },
-      update: {},
-      create: {
-        id: demoId(300 + a.n),
-        appointmentId: demoId(200 + a.n),
-        kind: 'INITIAL',
-        proposedBy: an.user.id,
-        proposedRole: 'MEMBER',
-        startsAt,
-        endsAt,
-        status: a.status === 'PENDING' ? 'OPEN' : 'ACCEPTED',
-        createdAt: at(addDays(a.day, -2), 10),
-      },
-    });
   }
-
-  // ---------- Khung giờ rảnh của PT: 18:00–21:00 thứ Hai đến thứ Bảy, 4 tuần ----------
-  await prisma.trainerAvailability.deleteMany({
-    where: { trainerId: trainer.id, startsAt: { gte: at(today, 0), lt: at(addDays(today, 28), 0) } },
-  });
-  const slots = Array.from({ length: 28 }, (_, i) => addDays(today, i))
-    .filter((day) => new Date(`${day}T00:00:00Z`).getUTCDay() !== 0)
-    .map((day) => ({ trainerId: trainer.id, startsAt: at(day, 18), endsAt: at(day, 21) }));
-  await prisma.trainerAvailability.createMany({ data: slots });
 
   // ---------- Check-in ----------
   await prisma.checkIn.upsert({
@@ -214,7 +180,6 @@ async function main() {
       id: demoId(401),
       memberId: an.member.id,
       subscriptionId: anPt.id,
-      method: 'QR',
       checkedInAt: at(addDays(today, -1), 7),
       checkedOutAt: at(addDays(today, -1), 8, 30),
       checkoutType: 'SELF',
@@ -228,150 +193,30 @@ async function main() {
   const binhOpen = await prisma.checkIn.findFirst({
     where: { memberId: binh.member.id, checkedOutAt: null },
   });
+  // Lượt 402 có thể đã được đóng (job 23:59); chỉ tạo khi chưa có, để chạy lại không trùng id
+  const old402 = await prisma.checkIn.findUnique({ where: { id: demoId(402) } });
   if (!binhOpen) {
     await prisma.checkIn.create({
       data: {
-        id: demoId(402),
+        ...(old402 ? {} : { id: demoId(402) }),
         memberId: binh.member.id,
         subscriptionId: binhSub.id,
-        method: 'PHONE',
         checkedInBy: staff.id,
       },
     });
   }
 
-  // ---------- Gói kèm lớp, gói đang bảo lưu (thêm 28/11) ----------
-  const yogaUser = need(
-    await prisma.user.findUnique({ where: { phone: '0900000023' }, include: { trainer: true } }),
-    'PT 0900000023',
-  );
-  const yoga = need(yogaUser.trainer, 'hồ sơ PT 0900000023');
-  const classPkg = need(
-    await prisma.package.findFirst({ where: { name: 'Gym 12 tháng kèm lớp' } }),
-    'gói Gym 12 tháng kèm lớp',
-  );
-  const gym3 = need(await prisma.package.findFirst({ where: { name: 'Gym 3 tháng' } }), 'gói Gym 3 tháng');
+  // ---------- Hội viên 0910000004: gói Gym 12 tháng; 0910000005 để trống (khách hàng) ----------
+  const gym12 = need(await prisma.package.findFirst({ where: { name: 'Gym 12 tháng' } }), 'gói Gym 12 tháng');
   const dung = await memberByPhone('0910000004');
-  const em = await memberByPhone('0910000005');
   await paidSubscription({
     n: 5,
     memberId: dung.member.id,
-    pkg: classPkg,
+    pkg: gym12,
     startsOn: addDays(today, -20),
     endsOn: addDays(today, 344),
     staffId: staff.id,
   });
-  const emSub = await paidSubscription({
-    n: 6,
-    memberId: em.member.id,
-    pkg: gym3,
-    startsOn: addDays(today, -30),
-    endsOn: addDays(today, 59),
-    staffId: staff.id,
-  });
-  // Đang bảo lưu 10 ngày từ 2 ngày trước (Staff mở lại sớm được, hoặc job tự mở khi hết kỳ)
-  await prisma.subscription.update({
-    where: { id: emSub.id },
-    data: {
-      status: 'FROZEN',
-      frozenFrom: dateOnly(addDays(today, -2)),
-      frozenDays: 10,
-      freezeReason: 'Đi công tác',
-    },
-  });
-
-  // ---------- Lớp học của PT Yoga ----------
-  const classes = [
-    { n: 1, name: 'Yoga sáng', day: addDays(today, 1), hour: 6, capacity: 15, status: 'SCHEDULED' as const },
-    {
-      n: 2,
-      name: 'Yoga phục hồi',
-      day: addDays(today, 3),
-      hour: 18,
-      capacity: 1,
-      status: 'SCHEDULED' as const,
-    },
-    {
-      n: 3,
-      name: 'Yoga cơ bản',
-      day: addDays(today, 5),
-      hour: 18,
-      capacity: 20,
-      status: 'SCHEDULED' as const,
-    },
-    {
-      n: 4,
-      name: 'Yoga tối (đã hủy)',
-      day: addDays(today, 2),
-      hour: 19,
-      capacity: 15,
-      status: 'CANCELLED' as const,
-    },
-  ];
-  for (const c of classes) {
-    await prisma.class.upsert({
-      where: { id: demoId(500 + c.n) },
-      update: {},
-      create: {
-        id: demoId(500 + c.n),
-        name: c.name,
-        description: 'Lớp demo, mang thảm riêng.',
-        trainerId: yoga.id,
-        capacity: c.capacity,
-        startsAt: at(c.day, c.hour),
-        endsAt: at(c.day, c.hour + 1),
-        status: c.status,
-      },
-    });
-  }
-  // Dũng đã đăng ký lớp 1 và lớp 2 (lớp 2 chỉ 1 chỗ nên đã đầy)
-  for (const [n, classN] of [
-    [1, 1],
-    [2, 2],
-  ]) {
-    await prisma.classEnrollment.upsert({
-      where: { id: demoId(600 + n) },
-      update: {},
-      create: { id: demoId(600 + n), classId: demoId(500 + classN), memberId: dung.member.id },
-    });
-  }
-
-  // ---------- Kế hoạch tập và ghi chú của PT 0900000021 cho An ----------
-  await prisma.trainingPlan.upsert({
-    where: { id: demoId(701) },
-    update: {},
-    create: {
-      id: demoId(701),
-      memberId: an.member.id,
-      trainerId: trainer.id,
-      title: 'Tăng cơ 8 tuần',
-      progressPercent: 25,
-      exercises: [
-        { name: 'Squat', sets: 4, reps: 10, weightKg: 50, durationMinutes: null, note: null },
-        { name: 'Bench press', sets: 4, reps: 8, weightKg: 40, durationMinutes: null, note: 'Có người phụ' },
-        { name: 'Chạy bộ', sets: null, reps: null, weightKg: null, durationMinutes: 15, note: 'Khởi động' },
-      ],
-    },
-  });
-  const trainingNotes = [
-    { n: 1, content: 'Buổi đầu: đo chỉ số, hướng dẫn kỹ thuật squat.', progress: 10, daysAgo: 10 },
-    { n: 2, content: 'Tăng tạ squat lên 50kg, kỹ thuật ổn.', progress: 25, daysAgo: 3 },
-  ];
-  for (const t of trainingNotes) {
-    await prisma.trainingNote.upsert({
-      where: { id: demoId(710 + t.n) },
-      update: {},
-      create: {
-        id: demoId(710 + t.n),
-        memberId: an.member.id,
-        trainerId: trainer.id,
-        planId: demoId(701),
-        content: t.content,
-        progressPercent: t.progress,
-        createdAt: at(addDays(today, -t.daysAgo), 19),
-      },
-    });
-  }
 
   // ---------- Thông báo ----------
   const notifications = [
@@ -394,11 +239,11 @@ async function main() {
       targetId: demoId(202),
     },
     {
-      key: 'demo-trainer-proposed',
+      key: 'demo-trainer-requested',
       userId: trainerUser.id,
-      type: 'APPOINTMENT_PROPOSED',
-      title: 'Có đề xuất lịch tập mới',
-      body: 'Hội viên đề xuất buổi tập lúc 18:00.',
+      type: 'APPOINTMENT_REQUESTED',
+      title: 'Có yêu cầu đặt lịch mới',
+      body: 'Hội viên đặt buổi tập lúc 18:00, chờ bạn đồng ý.',
       targetType: 'APPOINTMENT',
       targetId: demoId(203),
     },
@@ -412,9 +257,8 @@ async function main() {
   }
 
   process.stdout.write(
-    'Seed demo xong: hội viên 0910000001 (Gym + PT, 3 lịch PT), 0910000002 (đang trong phòng), ' +
-      '0910000003 (gói sắp hết hạn), 0910000004 (gói kèm lớp, 2 lớp), 0910000005 (đang bảo lưu); ' +
-      'PT 0900000021 có khung giờ 4 tuần và kế hoạch tập; PT 0900000023 có 4 lớp.\n',
+    'Seed demo xong: hội viên 0910000001 (Gym + PT, 4 lịch PT), 0910000002 (đang trong phòng), ' +
+      '0910000003 (gói sắp hết hạn), 0910000004 (Gym 12 tháng), 0910000005 (chưa có gói).\n',
   );
 }
 

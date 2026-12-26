@@ -17,7 +17,7 @@ const STATUS_BY_TAB: Record<Exclude<Tab, 'WEEK'>, NonNullable<AppointmentListQue
 };
 
 /**
- * Lịch tập dùng chung: hội viên (`/member/appointments`, có nút đặt lịch UC23) và PT (`/trainer/schedule`, UC24).
+ * Lịch tập dùng chung: hội viên (`/member/appointments`, có nút đặt lịch UC15) và PT (`/trainer/schedule`, UC24).
  * Lịch đang chờ mình trả lời hiện kèm nhãn "Chờ bạn trả lời". Tab "Theo tuần" xem lịch dạng 7 cột.
  */
 export const AppointmentsPage = () => {

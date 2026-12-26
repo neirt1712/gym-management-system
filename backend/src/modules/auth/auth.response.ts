@@ -7,7 +7,6 @@ export const toSessionUser = (user: User) => ({
   role: user.role,
   phone: user.phone,
   email: user.email,
-  avatarUrl: user.avatarUrl,
 });
 
 /** openapi: AuthSession. Refresh token đi riêng qua cookie, không nằm trong body. */

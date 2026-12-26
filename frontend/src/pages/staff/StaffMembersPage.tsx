@@ -1,116 +1,17 @@
-import { App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Tag } from 'antd';
+import { Button, Card, Input, Select, Space, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMembersBase } from '../../features/members/useMembersBase';
-import { ApiErrorAlert } from '../../app/feedback/ApiErrorAlert';
 import { DataTable, EmptyState, ErrorState, PageHeader } from '../../components';
-import { useCreateMember, useMembers, type Member } from '../../features/members/api';
-import { getErrorCode, getErrorDetails } from '../../lib/errors';
+import { AddMemberModal } from '../../features/counter/components/AddMemberModal';
+import { useMembers, type Member } from '../../features/members/api';
 import { space } from '../../theme/tokens';
 
 type SubFilter = 'ALL' | 'ACTIVE' | 'NONE';
-type NewMemberForm = {
-  fullName: string;
-  phone: string;
-  email?: string;
-  dob?: { format: (f: string) => string };
-};
-
 const PAGE_SIZE = 20;
 
-/** UC20 Thêm hội viên tại quầy: tạo hồ sơ chưa có mật khẩu, xong mở chi tiết. */
-const AddMemberModal = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
-  const navigate = useNavigate();
-  const base = useMembersBase();
-  const { message } = App.useApp();
-  const [form] = Form.useForm<NewMemberForm>();
-  const create = useCreateMember();
-  const duplicateId =
-    getErrorCode(create.error) === 'PHONE_DUPLICATED'
-      ? getErrorDetails<{ memberId?: string }>(create.error)?.memberId
-      : undefined;
-
-  const close = () => {
-    form.resetFields();
-    create.reset();
-    onClose();
-  };
-
-  const submit = (v: NewMemberForm) =>
-    create.mutate(
-      {
-        fullName: v.fullName.trim(),
-        phone: v.phone.trim(),
-        email: v.email?.trim() || null,
-        dob: v.dob?.format('YYYY-MM-DD') ?? null,
-      },
-      {
-        onSuccess: (member) => {
-          void message.success('Đã thêm hội viên');
-          close();
-          navigate(`${base}/${member.id}`);
-        },
-      },
-    );
-
-  return (
-    <Modal
-      open={open}
-      title="Thêm hội viên"
-      okText="Thêm hội viên"
-      cancelText="Đóng"
-      okButtonProps={{ loading: create.isPending, htmlType: 'submit', form: 'add-member' }}
-      onCancel={close}
-      destroyOnClose
-    >
-      {create.isError && (
-        <ApiErrorAlert
-          error={create.error}
-          action={
-            duplicateId && (
-              <Button size="small" onClick={() => navigate(`${base}/${duplicateId}`)}>
-                Mở hồ sơ
-              </Button>
-            )
-          }
-        />
-      )}
-      <Form id="add-member" form={form} layout="vertical" onFinish={submit} requiredMark="optional">
-        <Form.Item
-          name="fullName"
-          label="Họ tên"
-          rules={[{ required: true, whitespace: true, message: 'Nhập họ tên' }]}
-        >
-          <Input maxLength={100} />
-        </Form.Item>
-        <Form.Item
-          name="phone"
-          label="Số điện thoại"
-          rules={[
-            { required: true, message: 'Nhập số điện thoại' },
-            { pattern: /^0\d{9}$/, message: 'Số điện thoại gồm 10 số, bắt đầu bằng 0' },
-          ]}
-        >
-          <Input inputMode="tel" maxLength={10} />
-        </Form.Item>
-        <Form.Item
-          name="email"
-          label="Email"
-          extra="Không bắt buộc. Có email thì hội viên tự kích hoạt qua Quên mật khẩu."
-          rules={[{ type: 'email', message: 'Email không hợp lệ' }]}
-        >
-          <Input maxLength={255} />
-        </Form.Item>
-        <Form.Item name="dob" label="Ngày sinh">
-          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
-        </Form.Item>
-      </Form>
-    </Modal>
-  );
-};
-
-/** UC19, UC20 Hội viên (`/staff/members`): tìm theo tên, SĐT, mã; lọc có gói hay chưa; thêm hồ sơ tại quầy. */
+/** UC12, UC13 Hội viên (`/staff/members`): tìm theo tên, SĐT, mã; lọc có gói hay chưa; thêm hội viên tại quầy. */
 export const StaffMembersPage = () => {
   const navigate = useNavigate();
   const base = useMembersBase();
@@ -143,13 +44,7 @@ export const StaffMembersPage = () => {
     {
       title: 'Tài khoản',
       render: (_, m) =>
-        m.accountStatus === 'LOCKED' ? (
-          <Tag color="error">Đã khóa</Tag>
-        ) : m.accountActivated ? (
-          <Tag color="success">Đã kích hoạt</Tag>
-        ) : (
-          <Tag color="warning">Chưa kích hoạt</Tag>
-        ),
+        m.accountStatus === 'LOCKED' ? <Tag color="error">Đã khóa</Tag> : <Tag>Đang hoạt động</Tag>,
     },
     {
       title: 'Thao tác',

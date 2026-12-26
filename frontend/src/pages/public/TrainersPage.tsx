@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, PageHeader } from '../../components';
 import { useTrainers } from '../../features/trainers/api';
 import { space } from '../../theme/tokens';
 
-/** UC21 Danh sách huấn luyện viên (`/trainers`, công khai): tìm theo tên, xem hồ sơ. */
+/** UC14 Danh sách huấn luyện viên (`/trainers`, công khai): tìm theo tên, xem hồ sơ. */
 export const TrainersPage = () => {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -36,9 +36,7 @@ export const TrainersPage = () => {
                 <Card style={{ height: '100%' }}>
                   <Space direction="vertical" size={space.sm} style={{ width: '100%' }}>
                     <Space>
-                      <Avatar src={t.avatarUrl ?? undefined} size={48}>
-                        {t.fullName.charAt(0)}
-                      </Avatar>
+                      <Avatar size={48}>{t.fullName.charAt(0)}</Avatar>
                       <div>
                         <Typography.Text strong>{t.fullName}</Typography.Text>
                         {t.experienceYears !== null && (

@@ -4,9 +4,10 @@ import { CheckInsJob } from './check-ins.job';
 import { CheckInsService } from './check-ins.service';
 
 /**
- * Check-in (3 endpoint) + job 23:59 tự đóng lượt còn mở.
- * UC: UC16–UC18 · Người làm: Hồng Anh. Danh sách endpoint: docs/spec/api-v3.md, chi tiết: docs/api/openapi.yaml.
- * ScheduleModule.forRoot() đặt ở AppModule (28/11, khi có thêm job).
+ * Check-in (3 endpoint): check-in bằng SĐT, xem lượt, check-out; job 23:59 tự đóng lượt còn mở.
+ * UC10–UC11 · Người làm: Hồng Anh.
+ * ScheduleModule.forRoot() đặt ở AppModule.
+ * Rút gọn 20 UC: docs/handoff/rut-gon-20uc.md, hợp đồng thay đổi: docs/handoff/api-change-requests/CR-001-rut-gon-20uc.md.
  */
 @Module({
   controllers: [CheckInsController],

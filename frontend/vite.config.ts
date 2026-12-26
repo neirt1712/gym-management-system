@@ -22,8 +22,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       css: false,
-      // Test gõ form Ant Design trong jsdom mất 4–7 giây trên máy yếu; 5 giây mặc định không đủ.
-      testTimeout: 20000,
+      // Test gõ form Ant Design trong jsdom mất 4–7 giây trên máy yếu; một lần chờ findBy* có thể tới 15 giây trên CI.
+      testTimeout: 60000,
     },
   };
 });

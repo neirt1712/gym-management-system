@@ -1,11 +1,11 @@
-import { Alert, Button, Card, DatePicker, Form, Input, Typography } from 'antd';
+import { Button, Card, DatePicker, Form, Input, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ApiErrorAlert } from '../../app/feedback/ApiErrorAlert';
 import { ROLE_HOME } from '../../app/roles';
 import { useAuth } from '../../features/auth';
-import { getErrorCode, getErrorMessage, getFieldErrors } from '../../lib/errors';
+import { getFieldErrors } from '../../lib/errors';
 import { space } from '../../theme/tokens';
 import { PASSWORD_RULES, PHONE_RULES } from '../../features/auth/rules';
 
@@ -49,9 +49,6 @@ export const RegisterPage = () => {
     }
   };
 
-  // SĐT đã có hồ sơ tạo tại quầy: không báo trùng mà hướng dẫn kích hoạt (brief màn 2).
-  const needsActivation = getErrorCode(error) === 'ACTIVATION_REQUIRED';
-
   return (
     <div style={{ maxWidth: 440, margin: `${space.xl}px auto` }}>
       <Card>
@@ -59,19 +56,7 @@ export const RegisterPage = () => {
           Tạo tài khoản
         </Typography.Title>
 
-        {error !== null &&
-          (needsActivation ? (
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: space.md }}
-              message={getErrorMessage(error)}
-              description="Có email thì nhận link kích hoạt qua email; không có email thì nhờ quầy đặt mật khẩu."
-              action={<Link to="/forgot-password">Kích hoạt qua email</Link>}
-            />
-          ) : (
-            <ApiErrorAlert error={error} />
-          ))}
+        {error !== null && <ApiErrorAlert error={error} />}
 
         <Form<Values>
           form={form}
@@ -96,7 +81,7 @@ export const RegisterPage = () => {
           <Form.Item
             label="Email"
             name="email"
-            extra="Có email thì bạn tự lấy lại mật khẩu được. Không có thì ra quầy để được hỗ trợ."
+            extra="Không bắt buộc."
             rules={[{ type: 'email', message: 'Email chưa đúng định dạng.' }]}
           >
             <Input autoComplete="email" inputMode="email" />

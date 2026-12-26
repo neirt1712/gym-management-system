@@ -3,12 +3,11 @@ import { api, unwrap } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import type { components, paths } from '../../api/schema';
 
-export type Trainer = components['schemas']['Trainer'];
-export type TrainerAvailability = components['schemas']['TrainerAvailability'];
-export type TimeRange = components['schemas']['TimeRange'];
+/** CR-001 bỏ ảnh đại diện; openapi chưa cập nhật. */
+export type Trainer = Omit<components['schemas']['Trainer'], 'avatarUrl'>;
 export type TrainerListQuery = NonNullable<paths['/trainers']['get']['parameters']['query']>;
 
-/** UC21 Danh sách PT (công khai). */
+/** UC14 Danh sách PT (công khai). */
 export const useTrainers = (params: TrainerListQuery) =>
   useQuery({
     queryKey: queryKeys.trainers(params),
@@ -16,7 +15,7 @@ export const useTrainers = (params: TrainerListQuery) =>
     placeholderData: keepPreviousData,
   });
 
-/** UC21 Hồ sơ PT (công khai, không có SĐT, email). */
+/** UC14 Hồ sơ PT (công khai, không có SĐT, email). */
 export const useTrainer = (id: string) =>
   useQuery({
     queryKey: queryKeys.trainer(id),
@@ -24,33 +23,9 @@ export const useTrainer = (id: string) =>
     enabled: !!id,
   });
 
-/** UC22, UC23 Khung giờ rảnh và giờ bận; không gửi khoảng thì BE lấy 4 tuần từ hôm nay. */
-export const useAvailability = (id: string, range: { from?: string; to?: string } = {}) =>
-  useQuery({
-    queryKey: queryKeys.availability(id, range),
-    queryFn: async () =>
-      unwrap(await api.GET('/trainers/{id}/availability', { params: { path: { id }, query: range } })),
-    enabled: !!id,
-  });
-
-/** UC22 PT thay toàn bộ khung giờ trong khoảng `from`..`to` (không ảnh hưởng lịch đã có). */
-export const useReplaceAvailability = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      id,
-      body,
-    }: {
-      id: string;
-      body: components['schemas']['ReplaceAvailabilityRequest'];
-    }) => unwrap(await api.PUT('/trainers/{id}/availability', { params: { path: { id } }, body })),
-    onSuccess: (_, { id }) => void qc.invalidateQueries({ queryKey: ['trainers', 'availability', id] }),
-  });
-};
-
 export type UpdateTrainerRequest = components['schemas']['UpdateTrainerRequest'];
 
-/** UC33 Admin sửa hồ sơ, chuyên môn PT hoặc cho ngừng nhận lịch (`status: INACTIVE`). */
+/** UC19 Admin sửa hồ sơ, chuyên môn PT hoặc cho ngừng nhận lịch (`status: INACTIVE`). */
 export const useUpdateTrainer = () => {
   const qc = useQueryClient();
   return useMutation({

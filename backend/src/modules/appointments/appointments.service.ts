@@ -5,22 +5,17 @@ import { AppError } from '../../common/errors/app-error';
 import type { AuthUser } from '../../common/http/request-context';
 import { isExclusionViolation, notify, pageMeta } from '../../common/notify';
 import { assertFound, assertOwnership } from '../../common/ownership/ownership';
-import { todayVn, vnDayEnd, vnDayStart } from '../../common/time/vn-date';
+import { vnDayEnd, vnDayStart } from '../../common/time/vn-date';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDateOnly, toSessionCounts } from '../members/member.response';
-import { allowedActions, otherParty, partyOf, type AppointmentAction, type Party } from './allowed-actions';
-import {
-  APPOINTMENT_INCLUDE,
-  toAppointmentDetail,
-  toAppointmentResponse,
-  type AppointmentEntity,
-} from './appointment.response';
+import { allowedActions, type AppointmentAction } from './allowed-actions';
+import { APPOINTMENT_INCLUDE, toAppointmentResponse, type AppointmentEntity } from './appointment.response';
 import type {
+  CancelAppointmentDto,
   CompleteAppointmentDto,
   CreateAppointmentDto,
-  CreateProposalDto,
   ListAppointmentsQueryDto,
-  RejectProposalDto,
+  RejectAppointmentDto,
 } from './dto/appointment.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -30,13 +25,19 @@ const fieldError = (field: string, message: string) =>
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const vnDate = (d: Date) => new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
-const PARTY_TEXT: Record<Party, string> = { MEMBER: 'Hội viên', TRAINER: 'PT' };
+/** Lịch còn giữ chỗ: đang chờ PT hoặc đã chốt. */
+const HOLDING: AppointmentStatus[] = ['PENDING', 'CONFIRMED'];
 
+/**
+ * Lịch PT sau khi rút gọn (rut-gon-20uc.md mục 4):
+ * hội viên đặt (PENDING) → PT đồng ý (CONFIRMED) hoặc từ chối (REJECTED) → hủy trước giờ tập (CANCELLED)
+ * → PT hoặc Admin xác nhận sau giờ tập (COMPLETED hoặc NO_SHOW, đều trừ 1 buổi).
+ */
 @Injectable()
 export class AppointmentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** UC26. MEMBER, TRAINER chỉ thấy lịch của mình; lọc ngày theo startsAt giờ VN; sớm nhất trước. */
+  /** UC17. MEMBER, TRAINER chỉ thấy lịch của mình; lọc ngày theo startsAt giờ VN; sớm nhất trước. */
   async list(query: ListAppointmentsQueryDto, user: AuthUser) {
     const where: Prisma.AppointmentWhereInput = {
       status: query.status ? { in: query.status } : undefined,
@@ -71,31 +72,23 @@ export class AppointmentsService {
     };
   }
 
-  /** UC24–UC26. */
+  /** UC17. */
   async get(id: string, user: AuthUser) {
-    const a = await this.loadVisible(id, user);
-    return toAppointmentDetail(a, user);
+    return toAppointmentResponse(await this.loadVisible(id, user), user);
   }
 
-  /**
-   * UC23. Tạo lịch PENDING kèm đề xuất INITIAL đang OPEN, chờ PT trả lời. Staff đề xuất hộ ghi là bên hội viên.
-   * Giờ không bắt buộc nằm trong khung rảnh (Q20c).
-   */
+  /** UC15. Hội viên đặt lịch với PT; lịch ở PENDING chờ PT đồng ý. */
   async create(dto: CreateAppointmentDto, user: AuthUser) {
     const sub = await this.prisma.subscription.findUnique({
       where: { id: dto.subscriptionId },
       include: { package: true, member: true },
     });
-    if (!sub || (user.role === 'MEMBER' && sub.member.userId !== user.id)) {
-      throw fieldError('subscriptionId', 'Không tìm thấy gói của hội viên');
-    }
+    if (!sub || sub.member.userId !== user.id)
+      throw fieldError('subscriptionId', 'Không tìm thấy gói của bạn');
     if (sub.package.type !== 'PT' || sub.status !== 'ACTIVE' || !sub.sessionMinutes || !sub.totalSessions) {
       throw fieldError('subscriptionId', 'Gói phải là gói PT đang hiệu lực');
     }
-    const trainer = await this.prisma.trainer.findUnique({
-      where: { id: dto.trainerId },
-      include: { user: true },
-    });
+    const trainer = await this.prisma.trainer.findUnique({ where: { id: dto.trainerId } });
     if (!trainer || trainer.status !== 'ACTIVE') throw fieldError('trainerId', 'PT không nhận lịch');
 
     const startsAt = new Date(dto.startsAt);
@@ -103,270 +96,145 @@ export class AppointmentsService {
     const endsAt = new Date(startsAt.getTime() + sub.sessionMinutes * 60_000);
     this.assertInPeriod(sub, startsAt, endsAt);
 
-    const counts = await this.countByStatus(sub.id);
-    if (toSessionCounts(sub.totalSessions, counts).bookable < 1) throw new AppError('NO_SESSIONS_AVAILABLE');
-    await this.assertNoConflict(this.prisma, {
-      trainerId: trainer.id,
-      memberId: sub.memberId,
-      startsAt,
-      endsAt,
-    });
-
     const created = await this.prisma.$transaction(async (tx) => {
+      // Khóa gói để hai lần đặt cùng lúc không vượt số buổi
+      await tx.$queryRaw`SELECT id FROM subscriptions WHERE id = ${sub.id}::uuid FOR UPDATE`;
+      const counts = await this.countByStatus(tx, sub.id);
+      if (toSessionCounts(sub.totalSessions ?? 0, counts).bookable < 1)
+        throw new AppError('NO_SESSIONS_AVAILABLE');
+      await this.assertNoConflict(tx, { trainerId: trainer.id, memberId: sub.memberId, startsAt, endsAt });
+
       const appointment = await tx.appointment.create({
         data: {
           subscriptionId: sub.id,
           memberId: sub.memberId,
           trainerId: trainer.id,
           status: 'PENDING',
-          awaitingRole: 'TRAINER',
-          version: 1,
           startsAt,
           endsAt,
           note: dto.note ?? null,
-          proposals: {
-            create: {
-              kind: 'INITIAL',
-              proposedBy: user.id,
-              proposedRole: 'MEMBER',
-              startsAt,
-              endsAt,
-              note: dto.note ?? null,
-            },
-          },
         },
       });
       await notify(tx, {
         userId: trainer.userId,
-        type: 'APPOINTMENT_PROPOSED',
-        title: 'Có đề xuất lịch tập mới',
-        body: `Hội viên đề xuất buổi tập lúc ${this.formatTime(startsAt)}.`,
+        type: 'APPOINTMENT_REQUESTED',
+        title: 'Có lịch tập mới cần xác nhận',
+        body: `Hội viên đặt buổi tập lúc ${this.formatTime(startsAt)}.`,
         targetType: 'APPOINTMENT',
         targetId: appointment.id,
       });
       return appointment;
     });
-    return toAppointmentDetail(await this.load(created.id), user);
+    return toAppointmentResponse(await this.load(created.id), user);
   }
 
-  /**
-   * UC24, UC25. COUNTER (lịch PENDING), RESCHEDULE, CANCEL (lịch CONFIRMED). Lịch đã chốt giữ giờ cũ
-   * tới khi bên kia đồng ý. Thứ tự kiểm: STALE_VERSION → FORBIDDEN → giờ, trùng lịch.
-   */
-  async propose(id: string, dto: CreateProposalDto, user: AuthUser) {
-    await this.loadVisible(id, user);
-    await this.prisma.$transaction(async (tx) => {
-      const a = await this.lockAndCheck(tx, id, dto.expectedVersion, user, dto.kind);
-      const party = partyOf(user, {
-        memberUserId: a.member.userId,
-        trainerUserId: a.trainer.userId,
-      }) as Party;
-
-      let startsAt: Date | null = null;
-      let endsAt: Date | null = null;
-      if (dto.kind !== 'CANCEL') {
-        if (!dto.startsAt) throw fieldError('startsAt', 'Cần giờ bắt đầu mới');
-        startsAt = new Date(dto.startsAt);
-        if (startsAt <= new Date()) throw fieldError('startsAt', 'Giờ bắt đầu phải ở tương lai');
-        const sub = await tx.subscription.findUniqueOrThrow({ where: { id: a.subscriptionId } });
-        endsAt = new Date(startsAt.getTime() + (sub.sessionMinutes ?? 60) * 60_000);
-        this.assertInPeriod(sub, startsAt, endsAt);
-        await this.assertNoConflict(tx, {
-          trainerId: a.trainerId,
-          memberId: a.memberId,
-          startsAt,
-          endsAt,
-          exceptId: a.id,
-        });
-      }
-
-      await tx.appointmentProposal.updateMany({
-        where: { appointmentId: id, status: 'OPEN' },
-        data: { status: 'SUPERSEDED' },
-      });
-      await tx.appointmentProposal.create({
-        data: {
-          appointmentId: id,
-          kind: dto.kind,
-          proposedBy: user.id,
-          proposedRole: party,
-          startsAt,
-          endsAt,
-          note: dto.note ?? null,
-        },
-      });
-      await tx.appointment.update({
-        where: { id },
-        data: { awaitingRole: otherParty(party), version: { increment: 1 } },
-      });
-      await this.notifyOther(tx, a, party, {
-        type: 'APPOINTMENT_PROPOSED',
-        title: dto.kind === 'CANCEL' ? 'Có yêu cầu hủy lịch' : 'Có đề xuất giờ mới',
-        body:
-          dto.kind === 'CANCEL'
-            ? `${PARTY_TEXT[party]} xin hủy buổi ${this.formatTime(a.startsAt)}.`
-            : `${PARTY_TEXT[party]} đề xuất giờ ${this.formatTime(startsAt as Date)}.`,
-      });
-    });
-    return toAppointmentDetail(await this.load(id), user);
-  }
-
-  /**
-   * UC24, UC25. Đồng ý đề xuất đang mở. INITIAL, COUNTER, RESCHEDULE: khóa dòng PT, kiểm trùng lịch và số buổi.
-   * CANCEL: lịch chuyển CANCELLED.
-   */
-  async accept(id: string, expectedVersion: number, user: AuthUser) {
+  /** UC16. PT của lịch đồng ý lịch PENDING; kiểm lại trùng giờ với lịch đã chốt. */
+  async accept(id: string, user: AuthUser) {
     await this.loadVisible(id, user);
     try {
       await this.prisma.$transaction(async (tx) => {
-        const a = await this.lockAndCheck(tx, id, expectedVersion, user, 'ACCEPT');
-        const party = partyOf(user, {
-          memberUserId: a.member.userId,
-          trainerUserId: a.trainer.userId,
-        }) as Party;
-        const open = a.proposals.find((p) => p.status === 'OPEN');
-        if (!open) throw new AppError('FORBIDDEN', null, 'Không có đề xuất đang mở');
-
-        if (open.kind === 'CANCEL') {
-          await tx.appointment.update({
-            where: { id },
-            data: { status: 'CANCELLED', awaitingRole: null, version: { increment: 1 } },
-          });
-        } else {
-          const startsAt = open.startsAt as Date;
-          const endsAt = open.endsAt as Date;
-          // Khóa dòng PT để hai lần đồng ý cùng lúc không cùng chốt một khung giờ
-          await tx.$queryRaw`SELECT id FROM trainers WHERE id = ${a.trainerId}::uuid FOR UPDATE`;
-          await this.assertNoConflict(tx, {
-            trainerId: a.trainerId,
-            memberId: a.memberId,
-            startsAt,
-            endsAt,
-            exceptId: a.id,
-          });
-          if (open.kind !== 'RESCHEDULE') {
-            const sub = await tx.subscription.findUniqueOrThrow({ where: { id: a.subscriptionId } });
-            const counts = await this.countByStatus(sub.id, tx, a.id);
-            if (toSessionCounts(sub.totalSessions ?? 0, counts).bookable < 1) {
-              throw new AppError('NO_SESSIONS_AVAILABLE');
-            }
-          }
-          await tx.appointment.update({
-            where: { id },
-            data: { status: 'CONFIRMED', startsAt, endsAt, awaitingRole: null, version: { increment: 1 } },
-          });
-        }
-        await tx.appointmentProposal.update({ where: { id: open.id }, data: { status: 'ACCEPTED' } });
-        await this.notifyOther(tx, a, party, {
-          type: open.kind === 'CANCEL' ? 'APPOINTMENT_CANCELLED' : 'APPOINTMENT_CONFIRMED',
-          title: open.kind === 'CANCEL' ? 'Lịch tập đã hủy' : 'Lịch tập đã được xác nhận',
-          body:
-            open.kind === 'CANCEL'
-              ? `Buổi ${this.formatTime(a.startsAt)} đã hủy.`
-              : `Buổi tập lúc ${this.formatTime(open.startsAt as Date)} đã được xác nhận.`,
+        const a = await this.lockAndCheck(tx, id, user, 'ACCEPT');
+        await this.assertNoConflict(tx, {
+          trainerId: a.trainerId,
+          memberId: a.memberId,
+          startsAt: a.startsAt,
+          endsAt: a.endsAt,
+          exceptId: a.id,
+          statuses: ['CONFIRMED'],
+        });
+        await tx.appointment.update({ where: { id }, data: { status: 'CONFIRMED' } });
+        await notify(tx, {
+          userId: a.member.userId,
+          type: 'APPOINTMENT_CONFIRMED',
+          title: 'Lịch tập đã được xác nhận',
+          body: `PT đã nhận buổi tập lúc ${this.formatTime(a.startsAt)}.`,
+          targetType: 'APPOINTMENT',
+          targetId: a.id,
         });
       });
     } catch (e) {
       if (isExclusionViolation(e)) throw new AppError('SCHEDULE_CONFLICT');
       throw e;
     }
-    return toAppointmentDetail(await this.load(id), user);
+    return toAppointmentResponse(await this.load(id), user);
   }
 
-  /** UC24, UC25. Từ chối INITIAL/COUNTER: lịch REJECTED, nhả buổi đang giữ. Từ chối RESCHEDULE/CANCEL: lịch giữ nguyên. */
-  async reject(id: string, dto: RejectProposalDto, user: AuthUser) {
+  /** UC16. PT của lịch từ chối lịch PENDING, kèm lý do; buổi đang giữ được nhả. */
+  async reject(id: string, dto: RejectAppointmentDto, user: AuthUser) {
     await this.loadVisible(id, user);
     await this.prisma.$transaction(async (tx) => {
-      const a = await this.lockAndCheck(tx, id, dto.expectedVersion, user, 'REJECT');
-      const party = partyOf(user, {
-        memberUserId: a.member.userId,
-        trainerUserId: a.trainer.userId,
-      }) as Party;
-      const open = a.proposals.find((p) => p.status === 'OPEN');
-      if (!open) throw new AppError('FORBIDDEN', null, 'Không có đề xuất đang mở');
-
-      await tx.appointmentProposal.update({
-        where: { id: open.id },
-        data: { status: 'REJECTED', rejectReason: dto.reason },
-      });
-      const keepsSchedule = open.kind === 'RESCHEDULE' || open.kind === 'CANCEL';
-      await tx.appointment.update({
-        where: { id },
-        data: {
-          ...(keepsSchedule ? {} : { status: 'REJECTED' as AppointmentStatus }),
-          awaitingRole: null,
-          version: { increment: 1 },
-        },
-      });
-      await this.notifyOther(tx, a, party, {
+      const a = await this.lockAndCheck(tx, id, user, 'REJECT');
+      await tx.appointment.update({ where: { id }, data: { status: 'REJECTED', note: dto.reason } });
+      await notify(tx, {
+        userId: a.member.userId,
         type: 'APPOINTMENT_REJECTED',
-        title: 'Đề xuất lịch bị từ chối',
-        body: `${PARTY_TEXT[party]} từ chối: ${dto.reason}`,
+        title: 'Lịch tập bị từ chối',
+        body: `PT từ chối buổi ${this.formatTime(a.startsAt)}: ${dto.reason}`,
+        targetType: 'APPOINTMENT',
+        targetId: a.id,
       });
     });
-    return toAppointmentDetail(await this.load(id), user);
+    return toAppointmentResponse(await this.load(id), user);
   }
 
-  /**
-   * UC27, quyết định 3. PT của lịch hoặc Admin, chỉ sau giờ kết thúc; COMPLETED và NO_SHOW đều trừ 1 buổi.
-   * Đề xuất RESCHEDULE/CANCEL còn OPEN chuyển SUPERSEDED (Q20i). Thứ tự: STALE_VERSION → FORBIDDEN → SESSION_NOT_ENDED.
-   */
-  async complete(id: string, dto: CompleteAppointmentDto, user: AuthUser) {
-    await this.loadVisible(id, user);
+  /** UC16. Hủy trước giờ bắt đầu: hội viên khi PENDING hoặc CONFIRMED, PT khi CONFIRMED. Báo cho bên kia. */
+  async cancel(id: string, dto: CancelAppointmentDto, user: AuthUser) {
+    const current = await this.loadVisible(id, user);
+    if (HOLDING.includes(current.status) && new Date() >= current.startsAt) {
+      throw new AppError('CANCELLATION_WINDOW_PASSED');
+    }
     await this.prisma.$transaction(async (tx) => {
-      const a = await this.lockAppointment(tx, id);
-      if (a.version !== dto.expectedVersion) throw new AppError('STALE_VERSION', { version: a.version });
-      const isOwnerTrainer = user.role === 'TRAINER' && a.trainer.userId === user.id;
-      if ((!isOwnerTrainer && user.role !== 'ADMIN') || a.status !== 'CONFIRMED')
-        throw new AppError('FORBIDDEN');
-      if (new Date() < a.endsAt) throw new AppError('SESSION_NOT_ENDED');
-
-      await tx.appointmentProposal.updateMany({
-        where: { appointmentId: id, status: 'OPEN' },
-        data: { status: 'SUPERSEDED' },
+      const a = await this.lockAndCheck(tx, id, user, 'CANCEL');
+      await tx.appointment.update({
+        where: { id },
+        data: { status: 'CANCELLED', ...(dto.reason ? { note: dto.reason } : {}) },
       });
+      const byMember = user.id === a.member.userId;
+      await notify(tx, {
+        userId: byMember ? a.trainer.userId : a.member.userId,
+        type: 'APPOINTMENT_CANCELLED',
+        title: 'Lịch tập đã hủy',
+        body: `${byMember ? 'Hội viên' : 'PT'} đã hủy buổi ${this.formatTime(a.startsAt)}.`,
+        targetType: 'APPOINTMENT',
+        targetId: a.id,
+      });
+    });
+    return toAppointmentResponse(await this.load(id), user);
+  }
+
+  /** UC18, quyết định 3. PT của lịch hoặc Admin, chỉ sau giờ kết thúc; COMPLETED và NO_SHOW đều trừ 1 buổi. */
+  async complete(id: string, dto: CompleteAppointmentDto, user: AuthUser) {
+    const current = await this.loadVisible(id, user);
+    if (current.status === 'CONFIRMED' && new Date() < current.endsAt)
+      throw new AppError('SESSION_NOT_ENDED');
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockAndCheck(tx, id, user, 'COMPLETE');
       await tx.appointment.update({
         where: { id },
         data: {
           status: dto.result,
           completedBy: user.id,
           completedAt: new Date(),
-          awaitingRole: null,
           ...(dto.note !== undefined ? { note: dto.note } : {}),
-          version: { increment: 1 },
         },
       });
     });
-    return toAppointmentDetail(await this.load(id), user);
+    return toAppointmentResponse(await this.load(id), user);
   }
 
-  /** Khóa dòng lịch, so `expectedVersion`, rồi kiểm hành động có trong `allowedActions` của người gọi. */
-  private async lockAndCheck(
-    tx: Tx,
-    id: string,
-    expectedVersion: number,
-    user: AuthUser,
-    action: AppointmentAction,
-  ) {
-    const a = await this.lockAppointment(tx, id);
-    if (a.version !== expectedVersion) throw new AppError('STALE_VERSION', { version: a.version });
-    const open = a.proposals.find((p) => p.status === 'OPEN');
+  /** Khóa dòng lịch rồi kiểm hành động có trong `allowedActions` của người gọi. */
+  private async lockAndCheck(tx: Tx, id: string, user: AuthUser, action: AppointmentAction) {
+    await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${id}::uuid FOR UPDATE`;
+    const a = await tx.appointment.findUniqueOrThrow({ where: { id }, include: APPOINTMENT_INCLUDE });
     const allowed = allowedActions(user, {
       status: a.status,
-      awaitingRole: a.awaitingRole,
       startsAt: a.startsAt,
       endsAt: a.endsAt,
-      openProposalKind: open?.kind ?? null,
       memberUserId: a.member.userId,
       trainerUserId: a.trainer.userId,
     });
     if (!allowed.includes(action)) throw new AppError('FORBIDDEN', { allowedActions: allowed });
     return a;
-  }
-
-  private async lockAppointment(tx: Tx, id: string): Promise<AppointmentEntity> {
-    await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${id}::uuid FOR UPDATE`;
-    return tx.appointment.findUniqueOrThrow({ where: { id }, include: APPOINTMENT_INCLUDE });
   }
 
   private async load(id: string): Promise<AppointmentEntity> {
@@ -392,35 +260,35 @@ export class AppointmentsService {
     }
   }
 
-  /** Trùng lịch CONFIRMED của PT hoặc hội viên, hoặc lớp SCHEDULED của PT → SCHEDULE_CONFLICT. */
+  /** Trùng giờ với lịch còn giữ chỗ của PT hoặc của hội viên → SCHEDULE_CONFLICT. */
   private async assertNoConflict(
-    db: Tx | PrismaService,
-    r: { trainerId: string; memberId: string; startsAt: Date; endsAt: Date; exceptId?: string },
+    db: Tx,
+    r: {
+      trainerId: string;
+      memberId: string;
+      startsAt: Date;
+      endsAt: Date;
+      exceptId?: string;
+      statuses?: AppointmentStatus[];
+    },
   ): Promise<void> {
-    const overlap = { startsAt: { lt: r.endsAt }, endsAt: { gt: r.startsAt } };
-    const [appointments, classes] = await Promise.all([
-      db.appointment.count({
-        where: {
-          status: 'CONFIRMED',
-          id: r.exceptId ? { not: r.exceptId } : undefined,
-          OR: [{ trainerId: r.trainerId }, { memberId: r.memberId }],
-          ...overlap,
-        },
-      }),
-      db.class.count({ where: { trainerId: r.trainerId, status: 'SCHEDULED', ...overlap } }),
-    ]);
-    if (appointments + classes > 0) throw new AppError('SCHEDULE_CONFLICT');
+    const count = await db.appointment.count({
+      where: {
+        status: { in: r.statuses ?? HOLDING },
+        id: r.exceptId ? { not: r.exceptId } : undefined,
+        OR: [{ trainerId: r.trainerId }, { memberId: r.memberId }],
+        startsAt: { lt: r.endsAt },
+        endsAt: { gt: r.startsAt },
+      },
+    });
+    if (count > 0) throw new AppError('SCHEDULE_CONFLICT');
   }
 
-  /** Đếm lịch theo trạng thái của một gói (số buổi không lưu cột, domain.md); có thể bỏ qua một lịch. */
-  private async countByStatus(
-    subscriptionId: string,
-    db: Tx | PrismaService = this.prisma,
-    exceptId?: string,
-  ) {
+  /** Đếm lịch theo trạng thái của một gói (số buổi không lưu cột, domain.md). */
+  private async countByStatus(db: Tx, subscriptionId: string) {
     const rows = await db.appointment.groupBy({
       by: ['status'],
-      where: { subscriptionId, id: exceptId ? { not: exceptId } : undefined },
+      where: { subscriptionId },
       _count: { _all: true },
     });
     const counts: Partial<Record<AppointmentStatus, number>> = {};
@@ -428,23 +296,8 @@ export class AppointmentsService {
     return counts;
   }
 
-  private async notifyOther(
-    tx: Tx,
-    a: AppointmentEntity,
-    from: Party,
-    message: { type: string; title: string; body: string },
-  ): Promise<void> {
-    const userId = from === 'MEMBER' ? a.trainer.userId : a.member.userId;
-    await notify(tx, { userId, ...message, targetType: 'APPOINTMENT', targetId: a.id });
-  }
-
   private formatTime(d: Date): string {
     const local = new Date(d.getTime() + VN_OFFSET_MS).toISOString();
     return `${local.slice(11, 16)} ${local.slice(8, 10)}/${local.slice(5, 7)}`;
-  }
-
-  /** Hôm nay theo giờ VN, để test và log dùng chung. */
-  today(): string {
-    return todayVn();
   }
 }

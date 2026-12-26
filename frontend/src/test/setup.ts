@@ -2,8 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
-// Màn đầu tiên của mỗi file test render chậm (Ant Design nạp lần đầu); 1 giây mặc định không đủ trên máy yếu.
-configure({ asyncUtilTimeout: 5000 });
+// Màn đầu tiên của mỗi file test render chậm (Ant Design nạp lần đầu); trên CI chạy song song nhiều file,
+// 5 giây vẫn có lúc không đủ (26/12: LoginPage, Backlog). findBy* xong ngay khi thấy phần tử nên không làm test chậm thêm.
+configure({ asyncUtilTimeout: 15_000 });
 
 // Router tách code theo màn (lazy route). Nạp sẵn mọi màn để lazy() lấy module từ bộ nhớ đệm ngay,
 // test không phải chờ thêm lượt tải module trên máy yếu. Chỉ ảnh hưởng test, bản build vẫn tách file.

@@ -12,10 +12,17 @@ describe('OrderDetailPage', () => {
     expect(screen.getByRole('button', { name: /In biên lai/ })).toBeInTheDocument();
   });
 
-  it('đơn chờ thanh toán thì cho chọn phương thức và hủy đơn', async () => {
+  it('đơn chờ thanh toán thì hướng dẫn trả tiền mặt tại quầy và cho hủy đơn', async () => {
     mockApi({ [`GET /orders/${ORDER_PENDING.id}`]: { status: 200, body: ORDER_PENDING } });
     renderApp(`/member/orders/${ORDER_PENDING.id}`, 'MEMBER');
-    expect(await screen.findByRole('button', { name: 'Thanh toán qua VNPay' })).toBeInTheDocument();
+    expect(await screen.findByText(/đọc số điện thoại để trả tiền mặt/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thanh toán qua VNPay' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Hủy đơn' })).toBeInTheDocument();
+  });
+
+  it('không tải được đơn thì hiện Thử lại', async () => {
+    mockApi({});
+    renderApp(`/member/orders/${ORDER_PENDING.id}`, 'MEMBER');
+    expect(await screen.findByRole('button', { name: 'Thử lại' }, { timeout: 30_000 })).toBeInTheDocument();
   });
 });

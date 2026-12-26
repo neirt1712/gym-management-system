@@ -1,5 +1,5 @@
 import { CheckOutlined } from '@ant-design/icons';
-import { Button, Card, Checkbox, Space, Tag, Typography } from 'antd';
+import { Button, Card, Space, Tag, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import type { Package } from '../../purchase/api';
 import { formatVND } from '../../../lib/format';
@@ -10,14 +10,10 @@ type Props = {
   pkg: Package;
   canBuy: boolean;
   onBuy: () => void;
-  compared: boolean;
-  /** Đã đủ số gói tối đa để so sánh: khóa ô của gói chưa chọn. */
-  compareFull: boolean;
-  onToggleCompare: (checked: boolean) => void;
 };
 
-/** Thẻ một gói trong danh mục UC07: giá, thời hạn, quyền lợi, chọn để so sánh, mua. */
-export const PackageCard = ({ pkg, canBuy, onBuy, compared, compareFull, onToggleCompare }: Props) => (
+/** Thẻ một gói trong danh mục UC04: giá, thời hạn, quyền lợi, mua. */
+export const PackageCard = ({ pkg, canBuy, onBuy }: Props) => (
   <Card
     title={<Link to={`/packages/${pkg.id}`}>{pkg.name}</Link>}
     extra={<Tag>{pkg.type === 'PT' ? 'PT' : 'Gym'}</Tag>}
@@ -41,19 +37,10 @@ export const PackageCard = ({ pkg, canBuy, onBuy, compared, compareFull, onToggl
         ))}
       </Space>
     )}
-    <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: space.sm }}>
-      <Checkbox
-        checked={compared}
-        disabled={!compared && compareFull}
-        onChange={(e) => onToggleCompare(e.target.checked)}
-      >
-        So sánh
-      </Checkbox>
-      {canBuy && (
-        <Button block onClick={onBuy}>
-          Mua gói
-        </Button>
-      )}
-    </div>
+    {canBuy && (
+      <Button block onClick={onBuy} style={{ marginTop: 'auto' }}>
+        Mua gói
+      </Button>
+    )}
   </Card>
 );

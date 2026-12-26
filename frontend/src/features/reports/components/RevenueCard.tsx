@@ -17,7 +17,7 @@ const GROUPS: { label: string; value: ReportGroupBy }[] = [
 ];
 
 /**
- * UC39 Doanh thu (payment SUCCESS theo ngày trả, quyết định 19). Không thêm thư viện biểu đồ (Q28b):
+ * UC20 Doanh thu (payment SUCCESS theo ngày trả, quyết định 19). Không thêm thư viện biểu đồ (Q28b):
  * thanh ngang trong bảng cho thấy kỳ nào cao, kỳ nào thấp.
  */
 export const RevenueCard = ({ range }: { range: DateRange }) => {

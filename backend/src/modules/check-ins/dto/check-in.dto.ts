@@ -1,31 +1,12 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsISO8601,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsISO8601, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
 import { BUSINESS } from '../../../config/business.config';
 import { DATE_ONLY_PATTERN, PHONE_PATTERN } from '../../members/dto/create-member.dto';
 
-/** Body của POST /check-ins (openapi: CreateCheckInRequest). Đúng một trong hai field (kiểm ở service). */
+/** Body của POST /check-ins: chỉ check-in bằng số điện thoại (CR-001). */
 export class CreateCheckInDto {
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(255)
-  qrToken?: string;
-
-  @IsOptional()
   @Matches(PHONE_PATTERN, { message: 'phone phải là số Việt Nam 10 số, bắt đầu bằng 0' })
-  phone?: string;
+  phone!: string;
 }
 
 /** Query của GET /check-ins (openapi: listCheckIns). */

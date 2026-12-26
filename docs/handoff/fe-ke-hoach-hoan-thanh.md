@@ -157,5 +157,6 @@ Cập nhật 18/12 (cùng nhánh `tsonw10-fe-hoan-tat`), làm nốt phần FE c�
 | Quầy xem lịch PT của hội viên, đề xuất lịch hộ | UC23, UC26 | `/staff/members/:id` |
 | Admin dùng chung màn hội viên của quầy (Q14) | UC11, UC19 | `/admin/members` |
 | Gói gia hạn chưa tới ngày bắt đầu hiện "Chưa bắt đầu", ẩn nút Bảo lưu (Q24i) | UC10, UC11 | `/member`, `/staff/members/:id` |
+| Admin không thấy nút Khóa, Đổi vai trò trên tài khoản của chính mình (Q25d) | UC34, UC35 | `/admin/users` |
 
 Mọi thao tác ghi trong openapi đều đã có màn gọi. Không còn route trang tạm. Đã thử sinh kiểu theo openapi 0.2.3 (nhánh của Triển): không lỗi kiểu, nên sau khi nhánh đó vào `develop` chỉ cần `gen:api` rồi commit.

@@ -14,7 +14,6 @@ const SESSION = {
     role: 'STAFF',
     phone: '0900000002',
     email: null,
-    avatarUrl: null,
   },
 };
 

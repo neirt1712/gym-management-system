@@ -5,10 +5,11 @@ import type { components, paths } from '../../api/schema';
 
 export type Member = components['schemas']['Member'];
 export type MemberDetail = components['schemas']['MemberDetail'];
-export type CreateMemberRequest = components['schemas']['CreateMemberRequest'];
+/** CR-001: quầy đặt mật khẩu ban đầu khi thêm hội viên (bỏ kích hoạt, đặt lại mật khẩu tại quầy); openapi chưa cập nhật. */
+export type CreateMemberRequest = components['schemas']['CreateMemberRequest'] & { password: string };
 export type MemberListQuery = NonNullable<paths['/members']['get']['parameters']['query']>;
 
-/** UC19 Tìm hội viên (quầy, Admin): theo tên không dấu, SĐT hoặc mã. */
+/** UC12 Tìm hội viên (quầy, Admin): theo tên không dấu, SĐT hoặc mã. */
 export const useMembers = (params: MemberListQuery) =>
   useQuery({
     queryKey: queryKeys.members(params),
@@ -16,14 +17,14 @@ export const useMembers = (params: MemberListQuery) =>
     placeholderData: keepPreviousData,
   });
 
-/** UC19 Chi tiết hội viên: gói ACTIVE, FROZEN và lượt đang trong phòng. */
+/** UC12 Chi tiết hội viên: gói đang hiệu lực và lượt đang trong phòng. */
 export const useMember = (id: string) =>
   useQuery({
     queryKey: queryKeys.member(id),
     queryFn: async () => unwrap(await api.GET('/members/{id}', { params: { path: { id } } })),
   });
 
-/** UC20 Thêm hội viên tại quầy (chưa có mật khẩu). SĐT đã dùng: 409 PHONE_DUPLICATED kèm `details.memberId`. */
+/** UC13 Thêm hội viên tại quầy, kèm mật khẩu ban đầu. SĐT đã dùng: 409 PHONE_DUPLICATED kèm `details.memberId`. */
 export const useCreateMember = () => {
   const qc = useQueryClient();
   return useMutation({
@@ -35,28 +36,9 @@ export const useCreateMember = () => {
   });
 };
 
-/**
- * Q15, UC04 Đặt lại mật khẩu hoặc kích hoạt tài khoản tại quầy (khách không có email). Khách tự gõ mật khẩu mới
- * trên máy quầy. BE trả `204`, thu hồi mọi phiên cũ của hội viên.
- */
-export const useDeskResetPassword = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, newPassword }: { id: string; newPassword: string }) => {
-      const { error } = await api.POST('/members/{id}/reset-password', {
-        params: { path: { id } },
-        body: { newPassword },
-        parseAs: 'text',
-      });
-      if (error) throw error;
-    },
-    onSuccess: (_, { id }) => void qc.invalidateQueries({ queryKey: queryKeys.member(id) }),
-  });
-};
-
 export type UpdateMemberRequest = components['schemas']['UpdateMemberRequest'];
 
-/** UC20 Quầy sửa thông tin hội viên. Đổi SĐT thì SĐT mới là định danh đăng nhập. SĐT, email trùng: 409. */
+/** UC13 Quầy sửa thông tin hội viên. Đổi SĐT thì SĐT mới là định danh đăng nhập. SĐT, email trùng: 409. */
 export const useUpdateMember = () => {
   const qc = useQueryClient();
   return useMutation({

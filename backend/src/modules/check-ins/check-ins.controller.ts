@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/http/request-context';
 import { CreateCheckInDto, ListCheckInsQueryDto } from './dto/check-in.dto';
 import { CheckInsService } from './check-ins.service';
 
-/** Check-in: UC16 (vào), UC17 (ra), UC18 (lịch sử, người đang trong phòng). */
+/** Check-in: UC10 (vào), UC11 (ra; danh sách lượt, người đang trong phòng). */
 @Controller('check-ins')
 export class CheckInsController {
   constructor(private readonly checkIns: CheckInsService) {}

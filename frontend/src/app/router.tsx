@@ -17,12 +17,7 @@ import type { Role } from './roles';
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
 
-const AdminClassesPage = page(() => import('../pages/admin/AdminClassesPage'), 'AdminClassesPage');
 const AdminDashboardPage = page(() => import('../pages/admin/AdminDashboardPage'), 'AdminDashboardPage');
-const AdminNotificationsPage = page(
-  () => import('../pages/admin/AdminNotificationsPage'),
-  'AdminNotificationsPage',
-);
 const AdminPackagesPage = page(() => import('../pages/admin/AdminPackagesPage'), 'AdminPackagesPage');
 const AdminPaymentsPage = page(() => import('../pages/admin/AdminPaymentsPage'), 'AdminPaymentsPage');
 const AdminTrainersPage = page(() => import('../pages/admin/AdminTrainersPage'), 'AdminTrainersPage');
@@ -33,10 +28,7 @@ const AppointmentDetailPage = page(
 );
 const AppointmentsPage = page(() => import('../pages/member/AppointmentsPage'), 'AppointmentsPage');
 const CheckInPage = page(() => import('../pages/staff/CheckInPage'), 'CheckInPage');
-const ForgotPasswordPage = page(() => import('../pages/public/ForgotPasswordPage'), 'ForgotPasswordPage');
-const MemberClassesPage = page(() => import('../pages/member/MemberClassesPage'), 'MemberClassesPage');
 const MemberHomePage = page(() => import('../pages/member/MemberHomePage'), 'MemberHomePage');
-const MemberTrainingPage = page(() => import('../pages/member/MemberTrainingPage'), 'MemberTrainingPage');
 const NotificationsPage = page(() => import('../pages/NotificationsPage'), 'NotificationsPage');
 const OrderDetailPage = page(() => import('../pages/member/OrderDetailPage'), 'OrderDetailPage');
 const OrdersPage = page(() => import('../pages/member/OrdersPage'), 'OrdersPage');
@@ -44,28 +36,16 @@ const ProfilePage = page(() => import('../pages/member/ProfilePage'), 'ProfilePa
 const PurchasePage = page(() => import('../pages/member/PurchasePage'), 'PurchasePage');
 const PackageDetailPage = page(() => import('../pages/public/PackageDetailPage'), 'PackageDetailPage');
 const RegisterPage = page(() => import('../pages/public/RegisterPage'), 'RegisterPage');
-const ResetPasswordPage = page(() => import('../pages/public/ResetPasswordPage'), 'ResetPasswordPage');
 const StaffMemberDetailPage = page(
   () => import('../pages/staff/StaffMemberDetailPage'),
   'StaffMemberDetailPage',
 );
 const StaffMembersPage = page(() => import('../pages/staff/StaffMembersPage'), 'StaffMembersPage');
-const StaffClassesPage = page(() => import('../pages/staff/StaffClassesPage'), 'StaffClassesPage');
 const StaffPaymentsPage = page(() => import('../pages/staff/StaffPaymentsPage'), 'StaffPaymentsPage');
 const SubscriptionDetailPage = page(
   () => import('../pages/member/SubscriptionDetailPage'),
   'SubscriptionDetailPage',
 );
-const TrainerClassesPage = page(() => import('../pages/trainer/TrainerClassesPage'), 'TrainerClassesPage');
-const TrainerAvailabilityPage = page(
-  () => import('../pages/trainer/TrainerAvailabilityPage'),
-  'TrainerAvailabilityPage',
-);
-const TrainerMemberDetailPage = page(
-  () => import('../pages/trainer/TrainerMemberDetailPage'),
-  'TrainerMemberDetailPage',
-);
-const TrainerMembersPage = page(() => import('../pages/trainer/TrainerMembersPage'), 'TrainerMembersPage');
 const TrainerProfilePage = page(() => import('../pages/public/TrainerProfilePage'), 'TrainerProfilePage');
 const TrainersPage = page(() => import('../pages/public/TrainersPage'), 'TrainersPage');
 
@@ -82,25 +62,17 @@ const placeholder = (path: string, title: string, uc: string, owner: string): Ro
 const READY: Record<string, RouteObject['element']> = {
   '/member': <MemberHomePage />,
   '/member/orders': <OrdersPage />,
-  '/member/classes': <MemberClassesPage />,
   '/admin': <AdminDashboardPage />,
   '/admin/packages': <AdminPackagesPage />,
   '/admin/payments': <AdminPaymentsPage />,
-  '/admin/notifications': <AdminNotificationsPage />,
   '/admin/users': <AdminUsersPage />,
   '/admin/trainers': <AdminTrainersPage />,
-  '/admin/classes': <AdminClassesPage />,
   '/member/appointments': <AppointmentsPage />,
   '/trainer/schedule': <AppointmentsPage />,
-  '/trainer/availability': <TrainerAvailabilityPage />,
-  '/trainer/members': <TrainerMembersPage />,
-  '/member/training': <MemberTrainingPage />,
   '/staff/check-in': <CheckInPage />,
   '/staff/members': <StaffMembersPage />,
   '/admin/members': <StaffMembersPage />,
   '/staff/payments': <StaffPaymentsPage />,
-  '/staff/classes': <StaffClassesPage />,
-  '/trainer/classes': <TrainerClassesPage />,
 };
 
 const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
@@ -110,10 +82,7 @@ const EXTRA_ROUTES: Partial<Record<Role, RouteObject[]>> = {
     { path: '/member/subscriptions/:id', element: <SubscriptionDetailPage /> },
     { path: '/member/appointments/:id', element: <AppointmentDetailPage /> },
   ],
-  TRAINER: [
-    { path: '/trainer/appointments/:id', element: <AppointmentDetailPage /> },
-    { path: '/trainer/members/:id', element: <TrainerMemberDetailPage /> },
-  ],
+  TRAINER: [{ path: '/trainer/appointments/:id', element: <AppointmentDetailPage /> }],
   STAFF: [{ path: '/staff/members/:id', element: <StaffMemberDetailPage /> }],
   ADMIN: [{ path: '/admin/members/:id', element: <StaffMemberDetailPage /> }],
 };
@@ -143,10 +112,6 @@ export const routes: RouteObject[] = [
           { path: '/trainers/:id', element: <TrainerProfilePage /> },
           { path: '/login', element: <LoginPage /> },
           { path: '/register', element: <RegisterPage /> },
-          { path: '/forgot-password', element: <ForgotPasswordPage /> },
-          { path: '/reset-password', element: <ResetPasswordPage /> },
-          // Q28a: không có API kích hoạt công khai. Có email thì kích hoạt qua link quên mật khẩu, không thì tại quầy (Q15).
-          { path: '/activate', element: <Navigate to="/forgot-password" replace /> },
         ],
       },
     ],

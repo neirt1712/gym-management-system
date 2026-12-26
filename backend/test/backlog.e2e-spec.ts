@@ -8,7 +8,7 @@ import type { AccessTokenPayload } from '../src/common/auth/jwt-auth.guard';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /*
- * Test tích hợp các nhóm nợ tuần 1–5: tài khoản, lịch PT, thông báo, ảnh đại diện.
+ * Test tích hợp: tài khoản nhân viên (UC19), lịch PT (UC15–UC18), thông báo (UC20). Bản rút gọn 20 UC.
  * Check-in và PT có e2e riêng của Hồng Anh (check-ins.e2e-spec.ts, trainers.e2e-spec.ts).
  * DB riêng `gym_test` (cách chuẩn bị: xem đầu test/packages.e2e-spec.ts); test xóa sạch dữ liệu trước mỗi ca.
  */
@@ -70,7 +70,7 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe('TRUNCATE packages, audit_logs, users RESTART IDENTITY CASCADE');
+    await prisma.$executeRawUnsafe('TRUNCATE packages, users RESTART IDENTITY CASCADE');
     await prisma.user.createMany({
       data: [
         { id: ID.admin, phone: '0900000001', fullName: 'Admin', role: 'ADMIN' },
@@ -89,8 +89,8 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
     });
     await prisma.member.createMany({
       data: [
-        { id: ID.an, userId: ID.anUser, memberCode: 'HV000005', qrToken: 'qr-an' },
-        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000006', qrToken: 'qr-binh' },
+        { id: ID.an, userId: ID.anUser, memberCode: 'HV000005' },
+        { id: ID.binh, userId: ID.binhUser, memberCode: 'HV000006' },
       ],
     });
     await prisma.package.createMany({
@@ -122,7 +122,6 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       priceSnapshot: 1,
       durationValueSnapshot: 1,
       durationUnitSnapshot: 'MONTH' as const,
-      includesClassSnapshot: false,
       startsOn: dateOnly(-1),
       total: 1,
       status: 'PAID' as const,
@@ -142,7 +141,6 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
           packageName: 'PT 2 buổi',
           totalSessions: 2,
           sessionMinutes: 60,
-          includesClass: false,
           startsOn: dateOnly(-1),
           endsOn: dateOnly(29),
         },
@@ -152,7 +150,6 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
           packageId: ID.gymPackage,
           orderId: ID.gymOrder,
           packageName: 'Gym 1 tháng',
-          includesClass: false,
           startsOn: dateOnly(-1),
           endsOn: dateOnly(5),
         },
@@ -170,7 +167,7 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       .set('Authorization', token)
       .send({ subscriptionId: ID.ptSub, trainerId: ID.trainer, startsAt });
 
-  describe('UC31–UC35 tài khoản', () => {
+  describe('UC19 tài khoản nhân viên', () => {
     it('Admin tạo PT kèm hồ sơ; vai trò khác 403', async () => {
       const body = {
         role: 'TRAINER',
@@ -185,99 +182,99 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       expect(res.body).not.toHaveProperty('passwordHash');
     });
 
-    it('khóa tài khoản thu hồi phiên, ghi audit; không tự khóa mình', async () => {
+    it('khóa tài khoản thu hồi phiên; không tự khóa mình', async () => {
       await http()
         .patch(`/api/v1/users/${ID.staff}/status`)
         .set('Authorization', admin())
         .send({ status: 'LOCKED', reason: 'Nghỉ việc' })
         .expect(200);
       await http().get('/api/v1/me').set('Authorization', staff()).expect(401);
-      expect(await prisma.auditLog.count({ where: { action: 'USER_LOCK' } })).toBe(1);
       await http()
         .patch(`/api/v1/users/${ID.admin}/status`)
         .set('Authorization', admin())
         .send({ status: 'LOCKED', reason: 'x' })
         .expect(403);
     });
-
-    it('đổi vai trò MEMBER hoặc PT còn lịch tương lai thì ROLE_CHANGE_NOT_ALLOWED', async () => {
-      const member = await http()
-        .patch(`/api/v1/users/${ID.anUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'STAFF', reason: 'x' })
-        .expect(422);
-      expect(member.body.error.code).toBe('ROLE_CHANGE_NOT_ALLOWED');
-      await book().expect(201);
-      await http()
-        .patch(`/api/v1/users/${ID.trainerUser}/role`)
-        .set('Authorization', admin())
-        .send({ role: 'STAFF', reason: 'x' })
-        .expect(422);
-    });
   });
 
-  describe('UC23–UC27 lịch PT', () => {
-    it('tạo lịch PENDING chờ PT, PT có thông báo; PT đồng ý thì CONFIRMED, version tăng', async () => {
+  describe('UC15–UC18 lịch PT', () => {
+    const act = (id: string, action: string, token: string, body: object = {}) =>
+      http().post(`/api/v1/appointments/${id}/${action}`).set('Authorization', token).send(body);
+    /** Dời lịch về hôm qua 18:00–19:00 (đã qua giờ kết thúc), vẫn trong thời hạn gói. */
+    const moveToYesterday = (id: string) =>
+      prisma.appointment.update({
+        where: { id },
+        data: { startsAt: new Date(at18(-1)), endsAt: new Date(new Date(at18(-1)).getTime() + 3600_000) },
+      });
+
+    it('UC15 hội viên đặt: PENDING, PT có thông báo; UC16 PT đồng ý thì CONFIRMED, hội viên có thông báo', async () => {
       const created = await book().expect(201);
       expect(created.body).toMatchObject({
         status: 'PENDING',
-        awaitingRole: 'TRAINER',
-        version: 1,
-        allowedActions: [],
+        trainer: { id: ID.trainer, fullName: 'PT Tăng Cơ' },
+        subscription: { id: ID.ptSub, packageName: 'PT 2 buổi' },
+        allowedActions: ['CANCEL'],
       });
-      expect(await prisma.notification.count({ where: { userId: ID.trainerUser } })).toBe(1);
+      expect(created.body).not.toHaveProperty('version');
+      expect(created.body).not.toHaveProperty('awaitingRole');
+      expect(
+        await prisma.notification.count({ where: { userId: ID.trainerUser, type: 'APPOINTMENT_REQUESTED' } }),
+      ).toBe(1);
 
       const detail = await http()
         .get(`/api/v1/appointments/${created.body.id}`)
         .set('Authorization', trainer())
         .expect(200);
-      expect(detail.body.allowedActions).toEqual(['ACCEPT', 'REJECT', 'COUNTER']);
+      expect(detail.body.allowedActions).toEqual(['ACCEPT', 'REJECT']);
 
-      const accepted = await http()
-        .post(`/api/v1/appointments/${created.body.id}/accept`)
-        .set('Authorization', trainer())
-        .send({ expectedVersion: 1 })
-        .expect(200);
-      expect(accepted.body).toMatchObject({ status: 'CONFIRMED', version: 2, awaitingRole: null });
+      const accepted = await act(created.body.id, 'accept', trainer()).expect(200);
+      expect(accepted.body).toMatchObject({ status: 'CONFIRMED', allowedActions: ['CANCEL'] });
+      expect(
+        await prisma.notification.count({ where: { userId: ID.anUser, type: 'APPOINTMENT_CONFIRMED' } }),
+      ).toBe(1);
     });
 
-    it('expectedVersion cũ thì STALE_VERSION; bên không được hỏi thì FORBIDDEN', async () => {
+    it('UC16 PT từ chối kèm lý do: REJECTED, nhả buổi đang giữ; thiếu lý do 400; hội viên không đồng ý được', async () => {
       const created = await book().expect(201);
-      const stale = await http()
-        .post(`/api/v1/appointments/${created.body.id}/accept`)
-        .set('Authorization', trainer())
-        .send({ expectedVersion: 9 })
-        .expect(409);
-      expect(stale.body.error.code).toBe('STALE_VERSION');
-      await http()
-        .post(`/api/v1/appointments/${created.body.id}/accept`)
-        .set('Authorization', an())
-        .send({ expectedVersion: 1 })
-        .expect(403);
+      await act(created.body.id, 'accept', an()).expect(403);
+      await act(created.body.id, 'reject', trainer()).expect(400);
+      const rejected = await act(created.body.id, 'reject', trainer(), { reason: 'Bận việc riêng' }).expect(
+        200,
+      );
+      expect(rejected.body).toMatchObject({ status: 'REJECTED', note: 'Bận việc riêng', allowedActions: [] });
+      // Gói 2 buổi: lịch bị từ chối không giữ chỗ nên vẫn đặt được 2 buổi
+      await book(at18(3)).expect(201);
+      await book(at18(4)).expect(201);
     });
 
-    it('PT đề xuất giờ khác (COUNTER) thì lượt trả lời chuyển sang hội viên', async () => {
+    it('UC16 hủy: hội viên hủy lịch chờ, PT hủy lịch đã chốt, bên kia có thông báo; PT không hủy lịch chờ', async () => {
+      const first = await book(at18(2)).expect(201);
+      await act(first.body.id, 'cancel', trainer()).expect(403);
+      const cancelled = await act(first.body.id, 'cancel', an(), {}).expect(200);
+      expect(cancelled.body.status).toBe('CANCELLED');
+      expect(
+        await prisma.notification.count({ where: { userId: ID.trainerUser, type: 'APPOINTMENT_CANCELLED' } }),
+      ).toBe(1);
+
+      const second = await book(at18(3)).expect(201);
+      await act(second.body.id, 'accept', trainer()).expect(200);
+      await act(second.body.id, 'cancel', trainer(), { reason: 'Ốm' }).expect(200);
+      expect(
+        await prisma.notification.count({ where: { userId: ID.anUser, type: 'APPOINTMENT_CANCELLED' } }),
+      ).toBe(1);
+    });
+
+    it('UC16 hủy sau giờ bắt đầu thì CANCELLATION_WINDOW_PASSED', async () => {
       const created = await book().expect(201);
-      const countered = await http()
-        .post(`/api/v1/appointments/${created.body.id}/proposals`)
-        .set('Authorization', trainer())
-        .send({ kind: 'COUNTER', startsAt: at18(3), expectedVersion: 1 })
-        .expect(201);
-      expect(countered.body).toMatchObject({ awaitingRole: 'MEMBER', version: 2 });
-      expect(countered.body.proposals.map((p: { status: string }) => p.status)).toEqual([
-        'SUPERSEDED',
-        'OPEN',
-      ]);
+      await act(created.body.id, 'accept', trainer()).expect(200);
+      await moveToYesterday(created.body.id);
+      const res = await act(created.body.id, 'cancel', an()).expect(422);
+      expect(res.body.error.code).toBe('CANCELLATION_WINDOW_PASSED');
     });
 
-    it('hai lịch cùng giờ: đồng ý cái thứ hai thì SCHEDULE_CONFLICT', async () => {
-      const first = await book(at18(2), an()).expect(201);
-      await http()
-        .post(`/api/v1/appointments/${first.body.id}/accept`)
-        .set('Authorization', trainer())
-        .send({ expectedVersion: 1 })
-        .expect(200);
-      const second = await book(at18(2).replace('T18:00', 'T18:30'), an()).expect(409);
+    it('đặt trùng giờ với lịch đang giữ chỗ thì SCHEDULE_CONFLICT', async () => {
+      await book(at18(2)).expect(201);
+      const second = await book(at18(2).replace('T18:00', 'T18:30')).expect(409);
       expect(second.body.error.code).toBe('SCHEDULE_CONFLICT');
     });
 
@@ -288,33 +285,39 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       expect(res.body.error.code).toBe('NO_SESSIONS_AVAILABLE');
     });
 
-    it('giờ ngoài thời hạn gói thì OUTSIDE_SUBSCRIPTION_PERIOD', async () => {
+    it('giờ ngoài thời hạn gói thì OUTSIDE_SUBSCRIPTION_PERIOD; Staff không đặt được', async () => {
       const res = await book(at18(40)).expect(422);
       expect(res.body.error.code).toBe('OUTSIDE_SUBSCRIPTION_PERIOD');
+      await book(at18(2), staff()).expect(403);
     });
 
-    it('xác nhận buổi chưa kết thúc thì SESSION_NOT_ENDED', async () => {
+    it('UC18 xác nhận trước giờ kết thúc thì SESSION_NOT_ENDED; sau giờ thì COMPLETED, trừ 1 buổi', async () => {
       const created = await book().expect(201);
-      await http()
-        .post(`/api/v1/appointments/${created.body.id}/accept`)
-        .set('Authorization', trainer())
-        .send({ expectedVersion: 1 })
+      await act(created.body.id, 'accept', trainer()).expect(200);
+      const early = await act(created.body.id, 'complete', trainer(), { result: 'COMPLETED' }).expect(422);
+      expect(early.body.error.code).toBe('SESSION_NOT_ENDED');
+
+      await moveToYesterday(created.body.id);
+      await act(created.body.id, 'complete', an(), { result: 'COMPLETED' }).expect(403);
+      const done = await act(created.body.id, 'complete', trainer(), { result: 'COMPLETED' }).expect(200);
+      expect(done.body).toMatchObject({ status: 'COMPLETED', completedBy: { id: ID.trainerUser } });
+
+      const sub = await http()
+        .get(`/api/v1/subscriptions/${ID.ptSub}`)
+        .set('Authorization', an())
         .expect(200);
-      const res = await http()
-        .post(`/api/v1/appointments/${created.body.id}/complete`)
-        .set('Authorization', trainer())
-        .send({ result: 'COMPLETED', expectedVersion: 2 })
-        .expect(422);
-      expect(res.body.error.code).toBe('SESSION_NOT_ENDED');
+      expect(sub.body.sessions).toEqual({ total: 2, used: 1, held: 0, remaining: 1, bookable: 1 });
     });
 
-    it('hội viên khác không xem được lịch (404)', async () => {
+    it('hội viên khác không xem được lịch (404); danh sách chỉ có lịch của mình', async () => {
       const created = await book().expect(201);
       await http().get(`/api/v1/appointments/${created.body.id}`).set('Authorization', binh()).expect(404);
+      const list = await http().get('/api/v1/appointments').set('Authorization', binh()).expect(200);
+      expect(list.body.meta.total).toBe(0);
     });
   });
 
-  describe('UC42 thông báo', () => {
+  describe('UC20 thông báo', () => {
     it('chỉ thấy của mình, unreadCount; đánh dấu đã đọc; của người khác 404', async () => {
       const mine = await prisma.notification.create({
         data: { userId: ID.anUser, type: 'BROADCAST', title: 'A', body: 'a' },
@@ -328,26 +331,6 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       const after = await http().get('/api/v1/notifications').set('Authorization', an()).expect(200);
       expect(after.body.meta.unreadCount).toBe(0);
       await http().patch(`/api/v1/notifications/${mine.id}/read`).set('Authorization', binh()).expect(404);
-    });
-  });
-
-  describe('UC05 ảnh đại diện', () => {
-    it('nhận PNG, trả avatarUrl tải về được; file không phải ảnh thì INVALID_FILE', async () => {
-      const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
-      const res = await http()
-        .post('/api/v1/uploads/avatar')
-        .set('Authorization', an())
-        .attach('file', png, 'a.png')
-        .expect(201);
-      expect(res.body.avatarUrl).toMatch(/^\/api\/v1\/uploads\/avatars\/.+\.png$/);
-      await http().get(res.body.avatarUrl).expect(200);
-
-      const bad = await http()
-        .post('/api/v1/uploads/avatar')
-        .set('Authorization', an())
-        .attach('file', Buffer.from('hello'), 'a.txt')
-        .expect(422);
-      expect(bad.body.error.code).toBe('INVALID_FILE');
     });
   });
 });

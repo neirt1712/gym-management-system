@@ -55,10 +55,6 @@ export class UpdateMeDto {
   dob?: string | null;
 
   @IsOptional()
-  @IsString()
-  avatarUrl?: string | null;
-
-  @IsOptional()
   @ValidateNested()
   @Type(() => UpdateMyTrainerDto)
   trainer?: UpdateMyTrainerDto;

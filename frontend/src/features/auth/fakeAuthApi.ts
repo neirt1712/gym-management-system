@@ -18,7 +18,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'ADMIN',
     phone: '0900000001',
     email: 'admin@example.com',
-    avatarUrl: null,
   },
   {
     id: '22222222-2222-4222-8222-222222222222',
@@ -26,7 +25,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'STAFF',
     phone: '0900000002',
     email: null,
-    avatarUrl: null,
   },
   {
     id: '33333333-3333-4333-8333-333333333333',
@@ -34,7 +32,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'TRAINER',
     phone: '0900000003',
     email: 'cuong.pt@example.com',
-    avatarUrl: null,
   },
   {
     id: '44444444-4444-4444-8444-444444444444',
@@ -42,7 +39,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'MEMBER',
     phone: '0901234567',
     email: 'an.nguyen@example.com',
-    avatarUrl: null,
   },
   {
     id: '99999999-9999-4999-8999-999999999999',
@@ -50,7 +46,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'MEMBER',
     phone: '0900000009',
     email: null,
-    avatarUrl: null,
     locked: true,
   },
 ];
@@ -59,9 +54,6 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
 const MAX_FAILED_LOGINS = 5;
 const TEMP_LOCK_SECONDS = 60;
 
-/** SĐT có hồ sơ tạo tại quầy nhưng chưa kích hoạt, để thử lỗi ACTIVATION_REQUIRED khi đăng ký. */
-export const DESK_PROFILE_PHONE = '0907777777';
-
 /** Giả lập refresh cookie HttpOnly để tải lại trang vẫn giữ phiên. Không chứa token. */
 export const FAKE_SESSION_KEY = 'gym-fake-session';
 
@@ -69,9 +61,9 @@ const apiError = (code: string, message: string, details: unknown = null) => ({
   error: { code, message, details, requestId: `fake-${Date.now()}` },
 });
 
-const toSession = ({ id, fullName, role, phone, email, avatarUrl }: DemoAccount): AuthSession => ({
+const toSession = ({ id, fullName, role, phone, email }: DemoAccount): AuthSession => ({
   accessToken: `fake-token-${id}`,
-  user: { id, fullName, role, phone, email, avatarUrl },
+  user: { id, fullName, role, phone, email },
 });
 
 const readSession = (): string | null => {
@@ -129,8 +121,6 @@ export const createFakeAuthApi = ({ delayMs = 300 }: { delayMs?: number } = {}):
 
     async register({ fullName, phone, email }) {
       await wait();
-      // Giữ chỗ cho luồng Q15: SĐT trùng hồ sơ tạo tại quầy thì phải kích hoạt.
-      if (phone === DESK_PROFILE_PHONE) throw apiError('ACTIVATION_REQUIRED', 'Activation required');
       if (accounts.some((a) => a.phone === phone)) throw apiError('PHONE_DUPLICATED', 'Phone duplicated');
       const account: DemoAccount = {
         id: crypto.randomUUID(),
@@ -138,7 +128,6 @@ export const createFakeAuthApi = ({ delayMs = 300 }: { delayMs?: number } = {}):
         role: 'MEMBER',
         phone,
         email: email ?? null,
-        avatarUrl: null,
       };
       accounts.push(account);
       writeSession(account.id);

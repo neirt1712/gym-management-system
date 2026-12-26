@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 /**
- * Sinh mã hội viên HVxxxxxx tiếp theo. Dùng chung cho tạo tại quầy (UC20) và tự đăng ký (UC01).
+ * Sinh mã hội viên HVxxxxxx tiếp theo. Dùng chung cho tạo tại quầy (UC13) và tự đăng ký (UC01).
  * Khóa theo giao dịch để hai yêu cầu cùng lúc không sinh trùng mã.
  */
 export const nextMemberCode = async (tx: Prisma.TransactionClient): Promise<string> => {

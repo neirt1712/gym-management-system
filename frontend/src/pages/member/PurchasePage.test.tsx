@@ -3,24 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
-import {
-  ERR_PENDING_ORDER_EXISTS,
-  ORDER_PENDING,
-  PACKAGE_GYM,
-  PAYMENT_CASH_PENDING,
-  QUOTE,
-} from '../../test/fixtures';
+import { ERR_PENDING_ORDER_EXISTS, ORDER_PENDING, PACKAGE_GYM, QUOTE } from '../../test/fixtures';
 
 const PKG = `/packages/${PACKAGE_GYM.id}`;
 const ORDER = `/orders/${ORDER_PENDING.id}`;
 
 describe('PurchasePage (PurchaseFlow)', () => {
-  it('chọn ngày → báo giá (ngày kết thúc do BE tính) → tạo đơn → trả tiền mặt → mở đơn', async () => {
+  it('chọn ngày → báo giá (ngày kết thúc do BE tính) → tạo đơn → mở đơn chờ trả tiền mặt', async () => {
     const fetchMock = mockApi({
       [`GET ${PKG}`]: { status: 200, body: PACKAGE_GYM },
       'POST /orders/quote': { status: 200, body: QUOTE },
       'POST /orders': { status: 201, body: ORDER_PENDING },
-      [`POST ${ORDER}/payments`]: { status: 201, body: PAYMENT_CASH_PENDING },
       [`GET ${ORDER}`]: { status: 200, body: ORDER_PENDING },
     });
     const router = renderApp(`/member/purchase/${PACKAGE_GYM.id}`, 'MEMBER');
@@ -29,13 +22,13 @@ describe('PurchasePage (PurchaseFlow)', () => {
     await user.click(await screen.findByRole('button', { name: 'Xem báo giá' }));
     expect(await screen.findByText('09/11/2026')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tạo đơn' }));
-    await user.click(await screen.findByText('Tiền mặt tại quầy'));
-    await user.click(screen.getByRole('button', { name: 'Chọn trả tiền mặt' }));
+    expect(await screen.findByText('Đã tạo đơn')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem đơn' }));
 
     expect(await screen.findByRole('heading', { name: /Đơn Gym 1 tháng/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/member${ORDER}`);
-    const paymentCall = fetchMock.mock.calls.find(([r]) => r.url.endsWith('/payments'));
-    expect(await paymentCall?.[0].clone().json()).toEqual({ method: 'CASH' });
+    // CR-001: không còn bước chọn phương thức; BE tạo khoản tiền mặt chờ thu cùng đơn
+    expect(fetchMock.mock.calls.some(([r]) => r.url.endsWith('/payments'))).toBe(false);
   });
 
   it('đã có đơn chờ cùng gói thì mời mở lại đơn đó', async () => {

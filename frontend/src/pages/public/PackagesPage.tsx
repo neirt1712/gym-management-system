@@ -4,9 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageError } from '../../app/feedback/PageError';
 import { useAuth } from '../../features/auth';
 import { usePackages, type PackageListQuery } from '../../features/packages/api';
-import { CompareModal } from '../../features/packages/components/CompareModal';
 import { PackageCard } from '../../features/packages/components/PackageCard';
-import type { Package } from '../../features/purchase/api';
 import { space } from '../../theme/tokens';
 
 type TypeFilter = 'ALL' | NonNullable<PackageListQuery['type']>;
@@ -29,12 +27,10 @@ const DURATION_OPTIONS = [1, 3, 6, 12].map((m) => ({ label: `${m} tháng`, value
 
 /** Đủ chỗ cho mọi gói đang bán, không cần phân trang. */
 const PAGE_SIZE = 100;
-/** Tối đa số gói đặt cạnh nhau cho dễ đọc. */
-const MAX_COMPARE = 3;
 
 /**
- * UC07 Danh mục gói (`/packages`, công khai): tìm theo tên, lọc loại, giá, thời hạn; chọn tối đa 3 gói để so sánh;
- * tên gói dẫn sang chi tiết `/packages/:id`; nút "Mua gói" dẫn sang UC09.
+ * UC04 Danh mục gói (`/packages`, công khai): tìm theo tên, lọc loại, giá, thời hạn;
+ * tên gói dẫn sang chi tiết `/packages/:id`; nút "Mua gói" dẫn sang UC06.
  */
 export const PackagesPage = () => {
   const { user } = useAuth();
@@ -43,8 +39,6 @@ export const PackagesPage = () => {
   const [type, setType] = useState<TypeFilter>('ALL');
   const [price, setPrice] = useState<string>();
   const [months, setMonths] = useState<number>();
-  const [compare, setCompare] = useState<Package[]>([]);
-  const [comparing, setComparing] = useState(false);
 
   const params: PackageListQuery = {
     pageSize: PAGE_SIZE,
@@ -63,8 +57,6 @@ export const PackagesPage = () => {
     setPrice(undefined);
     setMonths(undefined);
   };
-  const toggleCompare = (pkg: Package, checked: boolean) =>
-    setCompare((cur) => (checked ? [...cur, pkg] : cur.filter((p) => p.id !== pkg.id)));
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
@@ -110,12 +102,7 @@ export const PackagesPage = () => {
             style={{ width: 140 }}
           />
         </Space>
-        <Space wrap size={space.md}>
-          <Button disabled={compare.length < 2} onClick={() => setComparing(true)}>
-            So sánh ({compare.length}/{MAX_COMPARE})
-          </Button>
-          <Button onClick={resetFilters}>Đặt lại</Button>
-        </Space>
+        <Button onClick={resetFilters}>Đặt lại</Button>
       </Space>
 
       {isPending ? (
@@ -140,20 +127,11 @@ export const PackagesPage = () => {
         <Row gutter={[space.lg, space.lg]}>
           {data.data.map((pkg) => (
             <Col key={pkg.id} xs={24} md={12} xl={8}>
-              <PackageCard
-                pkg={pkg}
-                canBuy={canBuy}
-                onBuy={() => navigate(`/member/purchase/${pkg.id}`)}
-                compared={compare.some((p) => p.id === pkg.id)}
-                compareFull={compare.length >= MAX_COMPARE}
-                onToggleCompare={(checked) => toggleCompare(pkg, checked)}
-              />
+              <PackageCard pkg={pkg} canBuy={canBuy} onBuy={() => navigate(`/member/purchase/${pkg.id}`)} />
             </Col>
           ))}
         </Row>
       )}
-
-      <CompareModal open={comparing} packages={compare} onClose={() => setComparing(false)} />
     </div>
   );
 };
