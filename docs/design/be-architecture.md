@@ -3,6 +3,7 @@
 - **Ai sở hữu:** Triển (BE Lead). **Ai đọc:** cả nhóm; giảng viên (phần 6 là chương "Cài đặt backend" của báo cáo cuối kỳ).
 - **Khi nào cập nhật:** thêm module, đổi cách xử lý chung (lỗi, quyền, transaction, job). Thay đổi lớn ghi ADR.
 - Số liệu chốt ngày 28/11/2026, nhánh `trienw8-be-tai-lieu`.
+- **Lưu ý 26/12/2026:** file này còn theo bản 44 UC (76 API, 18 bảng, VNPay, lớp học, bảo lưu). Hệ thống đã rút còn 20 UC, 48 endpoint, 10 bảng, chỉ tiền mặt: xem `docs/handoff/rut-gon-20uc.md`. Sơ đồ tuần tự và trạng thái mới: `docs/design/sequence-diagrams.md`, `docs/design/state-diagrams.md`, ảnh ở `docs/design/so-do/`.
 
 ## 1. Tổng quan
 
@@ -117,7 +118,7 @@ Các tham số nghiệp vụ (hạn đơn VNPay 30 phút, bảo lưu tối đa 3
 2. **Con số:** 76 API, 18 bảng, 17 module, 36 mã lỗi, 236 test tích hợp.
 3. **Đường đi của request:** sơ đồ mục 2 (guard → DTO → controller → service → DB, lỗi về một định dạng).
 4. **Bảo mật:** JWT 15 phút + refresh cookie HttpOnly, `token_version` thu hồi phiên, kiểm quyền sở hữu trả 404, helmet, giới hạn request.
-5. **Thanh toán:** tuần tự VNPay + IPN (`docs/design/sequence-diagrams.md`), chữ ký HMAC, chống IPN lặp; tiền mặt khóa dòng.
+5. **Thanh toán:** tuần tự mua gói và trả tiền mặt tại quầy (`docs/design/sequence-diagrams.md` mục 2): khóa dòng đơn `FOR UPDATE`, sinh gói và biên lai trong một transaction, bấm lặp trả kết quả cũ.
 6. **Cạnh tranh dữ liệu:** 4 kỹ thuật (FOR UPDATE, version, exclusion constraint, unique có điều kiện) với ví dụ lịch PT, lớp học.
 7. **Kiểm thử:** Postgres thật, ca `Promise.all`, CI trên mỗi PR, Postman/Newman; ví dụ một test cạnh tranh.
 8. **Hạn chế, hướng phát triển:** chỉ chạy local (IPN cần ngrok), chưa có MoMo, giới hạn request trong bộ nhớ một tiến trình.
