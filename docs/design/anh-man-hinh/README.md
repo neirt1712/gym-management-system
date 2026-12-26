@@ -1,6 +1,6 @@
 # Ảnh màn hình theo 20 UC
 
-- Chụp ngày 26–27/12/2026 bằng Playwright (Chromium) trên web chạy thật: backend nối PostgreSQL 16 với DB demo mới (`npm run seed` + `npm run seed:demo`), frontend `VITE_AUTH_MODE=http`. Máy tính 1440×900; điện thoại 390×844.
+- Chụp ngày 27/12/2026 bằng Playwright (Chromium) trên web chạy thật: backend nối PostgreSQL 16 với DB demo mới (`npm run seed` + `npm run seed:demo`), frontend `VITE_AUTH_MODE=http`. Máy tính 1440×900; điện thoại 390×844.
 - Thứ tự chụp theo `docs/handoff/kich-ban-demo.md`, nên các ảnh nối tiếp nhau (ví dụ đơn ở UC06 được quầy thu tiền ở UC08, hiện biên lai ở UC09). Tên file bắt đầu bằng mã UC mới (`docs/handoff/rut-gon-20uc.md` mục 1).
 - Tổng 50 ảnh: mỗi UC 1–4 ảnh cho các trạng thái chính, cộng 3 ảnh giao diện điện thoại.
 
