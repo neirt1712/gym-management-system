@@ -22,6 +22,12 @@ describe('UC16 allowedActions', () => {
     expect(allowedActions(member, base, now)).toEqual(['CANCEL']);
   });
 
+  it('PENDING đã qua giờ bắt đầu: PT chỉ còn REJECT, hội viên không còn CANCEL', () => {
+    const late = new Date('2026-11-12T18:05:00+07:00');
+    expect(allowedActions(trainer, base, late)).toEqual(['REJECT']);
+    expect(allowedActions(member, base, late)).toEqual([]);
+  });
+
   it('CONFIRMED chưa tới giờ: hai bên được CANCEL', () => {
     const ctx: ActionContext = { ...base, status: 'CONFIRMED' };
     expect(allowedActions(member, ctx, now)).toEqual(['CANCEL']);

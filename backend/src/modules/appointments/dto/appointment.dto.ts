@@ -33,6 +33,7 @@ export class CreateAppointmentDto {
 
 export class RejectAppointmentDto {
   @IsString()
+  @Matches(/\S/, { message: 'reason không được để trống' })
   @MaxLength(500)
   reason: string;
 }

@@ -27,6 +27,10 @@ const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const vnDate = (d: Date) => new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
 /** Lịch còn giữ chỗ: đang chờ PT hoặc đã chốt. */
 const HOLDING: AppointmentStatus[] = ['PENDING', 'CONFIRMED'];
+/** Lý do PT từ chối, hủy hoặc job tự từ chối: ghi thêm vào `note`, không xóa ghi chú hội viên đã viết. */
+const withReason = (note: string | null, label: string, reason: string) =>
+  note ? `${note}\n${label}: ${reason}` : `${label}: ${reason}`;
+const AUTO_REJECT_REASON = 'PT không phản hồi trước giờ tập';
 
 /**
  * Lịch PT sau khi rút gọn (rut-gon-20uc.md mục 4):
@@ -97,8 +101,10 @@ export class AppointmentsService {
     this.assertInPeriod(sub, startsAt, endsAt);
 
     const created = await this.prisma.$transaction(async (tx) => {
-      // Khóa gói để hai lần đặt cùng lúc không vượt số buổi
+      // Khóa gói để hai lần đặt cùng lúc không vượt số buổi; khóa PT để hai hội viên đặt cùng giờ cùng lúc
+      // không cùng ra PENDING (ràng buộc EXCLUDE trong DB chỉ áp cho CONFIRMED). Luôn khóa gói rồi tới PT.
       await tx.$queryRaw`SELECT id FROM subscriptions WHERE id = ${sub.id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM trainers WHERE id = ${trainer.id}::uuid FOR UPDATE`;
       const counts = await this.countByStatus(tx, sub.id);
       if (toSessionCounts(sub.totalSessions ?? 0, counts).bookable < 1)
         throw new AppError('NO_SESSIONS_AVAILABLE');
@@ -164,7 +170,10 @@ export class AppointmentsService {
     await this.loadVisible(id, user);
     await this.prisma.$transaction(async (tx) => {
       const a = await this.lockAndCheck(tx, id, user, 'REJECT');
-      await tx.appointment.update({ where: { id }, data: { status: 'REJECTED', note: dto.reason } });
+      await tx.appointment.update({
+        where: { id },
+        data: { status: 'REJECTED', note: withReason(a.note, 'Lý do từ chối', dto.reason) },
+      });
       await notify(tx, {
         userId: a.member.userId,
         type: 'APPOINTMENT_REJECTED',
@@ -187,7 +196,10 @@ export class AppointmentsService {
       const a = await this.lockAndCheck(tx, id, user, 'CANCEL');
       await tx.appointment.update({
         where: { id },
-        data: { status: 'CANCELLED', ...(dto.reason ? { note: dto.reason } : {}) },
+        data: {
+          status: 'CANCELLED',
+          ...(dto.reason ? { note: withReason(a.note, 'Lý do hủy', dto.reason) } : {}),
+        },
       });
       const byMember = user.id === a.member.userId;
       await notify(tx, {
@@ -220,6 +232,37 @@ export class AppointmentsService {
       });
     });
     return toAppointmentResponse(await this.load(id), user);
+  }
+
+  /**
+   * Job mỗi 10 phút: lịch PENDING đã tới giờ bắt đầu mà PT chưa trả lời thì chuyển REJECTED, nhả buổi đang giữ
+   * và báo hội viên. Trả số lịch đã đổi. Chỉ đổi dòng còn PENDING, nên chạy song song với PT bấm cũng an toàn.
+   */
+  async rejectStalePending(now: Date = new Date()): Promise<number> {
+    const stale = await this.prisma.appointment.findMany({
+      where: { status: 'PENDING', startsAt: { lte: now } },
+      include: { member: { select: { userId: true } } },
+    });
+    let changed = 0;
+    for (const a of stale) {
+      await this.prisma.$transaction(async (tx) => {
+        const res = await tx.appointment.updateMany({
+          where: { id: a.id, status: 'PENDING' },
+          data: { status: 'REJECTED', note: withReason(a.note, 'Lý do từ chối', AUTO_REJECT_REASON) },
+        });
+        if (res.count === 0) return;
+        changed += 1;
+        await notify(tx, {
+          userId: a.member.userId,
+          type: 'APPOINTMENT_REJECTED',
+          title: 'Lịch tập không được xác nhận',
+          body: `PT chưa xác nhận buổi ${this.formatTime(a.startsAt)} trước giờ tập, buổi đã được trả lại cho bạn.`,
+          targetType: 'APPOINTMENT',
+          targetId: a.id,
+        });
+      });
+    }
+    return changed;
   }
 
   /** Khóa dòng lịch rồi kiểm hành động có trong `allowedActions` của người gọi. */

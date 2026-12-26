@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import type { AccessTokenPayload } from '../src/common/auth/jwt-auth.guard';
+import { AppointmentsService } from '../src/modules/appointments/appointments.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /*
@@ -238,10 +239,15 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
       const created = await book().expect(201);
       await act(created.body.id, 'accept', an()).expect(403);
       await act(created.body.id, 'reject', trainer()).expect(400);
+      await act(created.body.id, 'reject', trainer(), { reason: '   ' }).expect(400);
       const rejected = await act(created.body.id, 'reject', trainer(), { reason: 'Bận việc riêng' }).expect(
         200,
       );
-      expect(rejected.body).toMatchObject({ status: 'REJECTED', note: 'Bận việc riêng', allowedActions: [] });
+      expect(rejected.body).toMatchObject({
+        status: 'REJECTED',
+        note: 'Lý do từ chối: Bận việc riêng',
+        allowedActions: [],
+      });
       // Gói 2 buổi: lịch bị từ chối không giữ chỗ nên vẫn đặt được 2 buổi
       await book(at18(3)).expect(201);
       await book(at18(4)).expect(201);
@@ -307,6 +313,94 @@ describe('Việc nợ tuần 1–5 (e2e)', () => {
         .set('Authorization', an())
         .expect(200);
       expect(sub.body.sessions).toEqual({ total: 2, used: 1, held: 0, remaining: 1, bookable: 1 });
+    });
+
+    it('từ chối giữ ghi chú hội viên đã viết, ghi thêm lý do', async () => {
+      const created = await http()
+        .post('/api/v1/appointments')
+        .set('Authorization', an())
+        .send({ subscriptionId: ID.ptSub, trainerId: ID.trainer, startsAt: at18(2), note: 'Tập chân' })
+        .expect(201);
+      const rejected = await act(created.body.id, 'reject', trainer(), { reason: 'Bận' }).expect(200);
+      expect(rejected.body.note).toBe('Tập chân\nLý do từ chối: Bận');
+    });
+
+    it('lịch chờ đã qua giờ bắt đầu: PT không đồng ý được; job tự từ chối, nhả buổi, báo hội viên', async () => {
+      const created = await book(at18(2)).expect(201);
+      const confirmed = await book(at18(3)).expect(201);
+      await act(confirmed.body.id, 'accept', trainer()).expect(200);
+      await moveToYesterday(created.body.id);
+
+      const detail = await http()
+        .get(`/api/v1/appointments/${created.body.id}`)
+        .set('Authorization', trainer())
+        .expect(200);
+      expect(detail.body.allowedActions).toEqual(['REJECT']);
+      await act(created.body.id, 'accept', trainer()).expect(403);
+
+      const service = app.get(AppointmentsService);
+      expect(await service.rejectStalePending()).toBe(1);
+      // Chạy lại không đổi thêm; lịch CONFIRMED sắp tới không bị đụng
+      expect(await service.rejectStalePending()).toBe(0);
+      const after = await prisma.appointment.findUniqueOrThrow({ where: { id: created.body.id } });
+      expect(after).toMatchObject({
+        status: 'REJECTED',
+        note: 'Lý do từ chối: PT không phản hồi trước giờ tập',
+      });
+      expect((await prisma.appointment.findUniqueOrThrow({ where: { id: confirmed.body.id } })).status).toBe(
+        'CONFIRMED',
+      );
+      expect(
+        await prisma.notification.count({ where: { userId: ID.anUser, type: 'APPOINTMENT_REJECTED' } }),
+      ).toBe(1);
+      const sub = await http()
+        .get(`/api/v1/subscriptions/${ID.ptSub}`)
+        .set('Authorization', an())
+        .expect(200);
+      expect(sub.body.sessions).toMatchObject({ used: 0, held: 1, bookable: 1 });
+    });
+
+    it('hai hội viên đặt cùng PT, cùng giờ, cùng lúc: chỉ một lịch được tạo', async () => {
+      // Bình có thêm gói PT để đặt cùng PT với An
+      await prisma.order.create({
+        data: {
+          id: '40000000-0000-4000-8000-000000000003',
+          memberId: ID.binh,
+          packageId: ID.ptPackage,
+          priceSnapshot: 1,
+          durationValueSnapshot: 1,
+          durationUnitSnapshot: 'MONTH',
+          startsOn: dateOnly(-1),
+          total: 1,
+          status: 'PAID',
+          expiresAt: new Date(),
+          createdBy: ID.staff,
+        },
+      });
+      const binhPtSub = '50000000-0000-4000-8000-000000000003';
+      await prisma.subscription.create({
+        data: {
+          id: binhPtSub,
+          memberId: ID.binh,
+          packageId: ID.ptPackage,
+          orderId: '40000000-0000-4000-8000-000000000003',
+          packageName: 'PT 2 buổi',
+          totalSessions: 2,
+          sessionMinutes: 60,
+          startsOn: dateOnly(-1),
+          endsOn: dateOnly(29),
+        },
+      });
+      const results = await Promise.all([
+        book(at18(2)),
+        http()
+          .post('/api/v1/appointments')
+          .set('Authorization', binh())
+          .send({ subscriptionId: binhPtSub, trainerId: ID.trainer, startsAt: at18(2) }),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(results.find((r) => r.status === 409)?.body.error.code).toBe('SCHEDULE_CONFLICT');
+      expect(await prisma.appointment.count({ where: { trainerId: ID.trainer } })).toBe(1);
     });
 
     it('hội viên khác không xem được lịch (404); danh sách chỉ có lịch của mình', async () => {

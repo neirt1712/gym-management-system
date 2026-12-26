@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsController } from './appointments.controller';
+import { AppointmentsCron } from './appointments.cron';
 import { AppointmentsService } from './appointments.service';
 
 /**
@@ -9,6 +10,6 @@ import { AppointmentsService } from './appointments.service';
  */
 @Module({
   controllers: [AppointmentsController],
-  providers: [AppointmentsService],
+  providers: [AppointmentsService, AppointmentsCron],
 })
 export class AppointmentsModule {}
