@@ -14,6 +14,8 @@ type Props = {
 export const AppointmentCard = ({ appointment: a, viewer, onOpen }: Props) => {
   const counterpart = viewer === 'TRAINER' ? a.member.fullName : a.trainer.fullName;
   const range = formatTimeRange(a.startsAt, a.endsAt);
+  // Đã chốt nhưng qua giờ kết thúc: buổi đã diễn ra, chờ PT hoặc Admin xác nhận (UC18) nên vẫn nằm ở "Sắp tới".
+  const awaitingResult = a.status === 'CONFIRMED' && new Date(a.endsAt).getTime() < Date.now();
 
   return (
     <Card
@@ -32,6 +34,12 @@ export const AppointmentCard = ({ appointment: a, viewer, onOpen }: Props) => {
           {viewer === 'TRAINER' ? 'Hội viên' : 'PT'}: {counterpart} · {a.subscription.packageName}
         </Typography.Text>
         {a.allowedActions.includes('ACCEPT') && <Tag color="warning">Chờ bạn đồng ý</Tag>}
+        {awaitingResult &&
+          (a.allowedActions.includes('COMPLETE') ? (
+            <Tag color="warning">Đã qua giờ, cần xác nhận buổi tập</Tag>
+          ) : (
+            <Typography.Text type="secondary">Đã qua giờ, chờ PT xác nhận buổi tập</Typography.Text>
+          ))}
         {viewer === 'MEMBER' && a.status === 'PENDING' && (
           <Typography.Text type="secondary">Chờ PT đồng ý</Typography.Text>
         )}

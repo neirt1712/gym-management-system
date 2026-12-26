@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | Quản trị | `0900000001` | |
 | Quầy | `0900000011` | |
-| PT Tăng Cơ | `0900000021` | 4 lịch với hội viên `0910000001` |
+| PT Lý Hoàng Nam (tăng cơ) | `0900000021` | 4 lịch với hội viên `0910000001` |
 | Hội viên Trần Thị Bình | `0910000001` | Gói Gym và gói PT 12 buổi. 4 lịch PT: 1 đã tập (3 ngày trước), 1 hôm qua đã chốt nhưng PT chưa xác nhận, 1 đã chốt (2 ngày tới), 1 chờ PT đồng ý (4 ngày tới) |
 | Hội viên Lê Minh Chi | `0910000002` | Đang trong phòng tập (chưa check-out) |
 | Hội viên Phạm Thu Dũng | `0910000003` | Gói Gym còn 5 ngày |
@@ -40,9 +40,9 @@
 
 ## Phần 3. Lịch tập với PT (UC14–UC18), khoảng 3 phút
 
-1. Hội viên Bình (`0910000001`) mở `http://localhost:5173/trainers` (link **Huấn luyện viên** ở đầu trang công khai) → mở hồ sơ PT Tăng Cơ (UC14).
+1. Hội viên Bình (`0910000001`) mở `http://localhost:5173/trainers` (link **Huấn luyện viên** ở đầu trang công khai) → mở hồ sơ PT Lý Hoàng Nam (UC14).
 2. **Lịch tập**: thấy 4 lịch với trạng thái khác nhau, có tab **Theo tuần** (UC17). Ở **Tổng quan**, bấm vào gói PT 12 buổi: thấy "Còn x/12 buổi" (UC07).
-3. **Đặt lịch với PT**: chọn gói PT 12 buổi, PT Tăng Cơ, một giờ trong tuần tới → "Đã gửi yêu cầu đặt lịch". Lịch mới ở trạng thái chờ PT đồng ý (UC15).
+3. **Đặt lịch với PT**: chọn gói PT 12 buổi, PT Lý Hoàng Nam, một giờ trong tuần tới → "Đã gửi yêu cầu đặt lịch". Lịch mới ở trạng thái chờ PT đồng ý (UC15).
 4. Cửa sổ PT (`0900000021`) → **Lịch tập** → mở lịch vừa đặt → **Đồng ý** → lịch thành **Đã chốt**. Mở lịch chờ có sẵn (4 ngày tới) → **Từ chối**, nhập lý do (UC16). Các nút hiện theo `allowedActions` từ backend.
 5. PT mở lịch **hôm qua** (đã chốt, đã qua giờ) → **Xác nhận buổi tập** → chọn **Đã tập** hoặc **Vắng mặt** → lưu (UC18). Hội viên mở lại gói PT: số buổi còn lại giảm 1.
 6. Hội viên mở lịch đã chốt sắp tới → **Hủy lịch** (lý do không bắt buộc) → PT thấy lịch bị hủy. Chuông thông báo của hai bên có tin mới (UC16, UC20).

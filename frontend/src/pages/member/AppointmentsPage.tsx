@@ -17,8 +17,8 @@ const STATUS_BY_TAB: Record<Exclude<Tab, 'WEEK'>, NonNullable<AppointmentListQue
 };
 
 /**
- * Lịch tập dùng chung: hội viên (`/member/appointments`, có nút đặt lịch UC15) và PT (`/trainer/schedule`, UC24).
- * Lịch đang chờ mình trả lời hiện kèm nhãn "Chờ bạn trả lời". Tab "Theo tuần" xem lịch dạng 7 cột.
+ * Lịch tập dùng chung: hội viên (`/member/appointments`, có nút đặt lịch UC15) và PT (`/trainer/schedule`, UC16, UC18).
+ * Lịch chờ PT đồng ý hiện nhãn "Chờ bạn đồng ý"; lịch đã chốt mà qua giờ kết thúc hiện nhãn chờ xác nhận buổi tập. Tab "Theo tuần" xem lịch dạng 7 cột.
  */
 export const AppointmentsPage = () => {
   const { user } = useAuth();
@@ -37,7 +37,9 @@ export const AppointmentsPage = () => {
       <PageHeader
         title="Lịch tập"
         description={
-          isTrainer ? 'Lịch với hội viên phụ trách. Trả lời đề xuất đang chờ.' : 'Lịch tập với PT của bạn.'
+          isTrainer
+            ? 'Lịch với hội viên phụ trách. Đồng ý hoặc từ chối lịch đang chờ, xác nhận buổi đã tập.'
+            : 'Lịch tập với PT của bạn.'
         }
         extra={
           !isTrainer && (
