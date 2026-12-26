@@ -92,9 +92,24 @@ async function main(): Promise<void> {
   });
 
   const trainers = [
-    { phone: '0900000021', fullName: 'PT Tăng Cơ', specialties: ['Tăng cơ', 'Sức mạnh'], experienceYears: 5 },
-    { phone: '0900000022', fullName: 'PT Giảm Mỡ', specialties: ['Giảm mỡ', 'Cardio'], experienceYears: 3 },
-    { phone: '0900000023', fullName: 'PT Yoga', specialties: ['Yoga', 'Phục hồi'], experienceYears: 4 },
+    {
+      phone: '0900000021',
+      fullName: 'Lý Hoàng Nam',
+      specialties: ['Tăng cơ', 'Sức mạnh'],
+      experienceYears: 5,
+    },
+    {
+      phone: '0900000022',
+      fullName: 'Đặng Thu Trang',
+      specialties: ['Giảm mỡ', 'Cardio'],
+      experienceYears: 3,
+    },
+    {
+      phone: '0900000023',
+      fullName: 'Mai Phương Linh',
+      specialties: ['Yoga', 'Phục hồi'],
+      experienceYears: 4,
+    },
   ];
   for (const t of trainers) {
     const user = await upsertUser({ phone: t.phone, fullName: t.fullName, role: 'TRAINER', passwordHash });
